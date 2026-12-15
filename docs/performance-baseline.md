@@ -77,7 +77,7 @@ frames with the pool cut to 6, boot to ready 468 ms. Both harnesses now print
 `chunkMB` beside `textureMB`; the 100 MB guard still counts sprite sheets
 only, so sheets plus chunks (about 141 MB in the village, 148 MB in the
 cemetery) are not yet held to a limit. Node on this Mac is arm64 since
-2026-12-15 (nvm v24.24.0), and the perf harnesses warn when run under
+2026-12-15 (nvm default v26.15.0), and the perf harnesses warn when run under
 Rosetta.
 
 An earlier reading of this section, taken while other jobs held the Mac at

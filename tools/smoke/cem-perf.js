@@ -28,7 +28,7 @@ const puppeteer = require('puppeteer-core');
 try {
   if (process.platform === 'darwin' && process.arch === 'x64' &&
       require('child_process').execSync('sysctl -n sysctl.proc_translated', { encoding: 'utf8' }).trim() === '1') {
-    console.warn('WARNING: this node is x86_64 running under Rosetta; Chrome will be too. Use an arm64 node (nvm use 24.24.0).');
+    console.warn('WARNING: this node is x86_64 running under Rosetta; Chrome will be too. Use an arm64 node (nvm use 26.15.0).');
   }
 } catch (e) { /* not a Mac that knows the key */ }
 
