@@ -89,6 +89,14 @@ TestRunner.suite('XmasFights', () => {
     TestRunner.assert(DUEL.taunts.length >= C.TOUCHES * 2, 'enough taunts for a duel that starts again');
   });
 
+  TestRunner.test('a riposte stays up long enough to be read, longer the more there is to read', () => {
+    const R = C.READ;
+    const shortest = Math.min.apply(null, DUEL.taunts.map(t => XmasFights.readingMs(t.reply, t.replyPL)));
+    TestRunner.assert(shortest >= 3500, 'every reply of Mr Owl stays up at least 3.5 s: ' + shortest);
+    TestRunner.assert(XmasFights.readingMs('Ha!', 'Ha!') < XmasFights.readingMs(DUEL.taunts[0].reply, DUEL.taunts[0].replyPL), 'a short line goes sooner');
+    TestRunner.assertEqual(XmasFights.readingMs(new Array(400).join('a'), ''), R.max, 'but none holds up the duel for ever');
+  });
+
   TestRunner.test('Trixie waits once everything is found, until she is beaten, and a save knows it', () => {
     const L = XmasModel.generate(3);
     TestRunner.assertEqual(XmasQuest.trixieWaits(L), false, 'not at the start');

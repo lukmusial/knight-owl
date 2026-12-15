@@ -39,6 +39,9 @@ var XmasScenes = (function() {
   var BEFORE_HIM = [[1, 1], [2, 2], [1, 0], [0, 1], [2, 1], [1, 2], [3, 3]];
   var THIN = { alpha: 0.38, perSecond: 4 };
   var BULBS = [0xff5a4a, 0xffd25a, 0x6fd3ff, 0x8df08a, 0xff8ad0];
+  // the tree's coloured light on the snow round it: pools of the bulbs' colours, painted over the snow
+  // (added light burns out on it), each breathing on its own; they lie in the floor layer, so cost no blend switch
+  var TREE_GLOW = { pools: 8, ring: 1.5, scale: 1, low: 0.3, high: 0.55 };
 
   function mix(a, b, k) {
     k = Math.max(0, Math.min(1, k));
@@ -131,6 +134,10 @@ var XmasScenes = (function() {
       this.groundPending = {};
       this.groundSprites = {};
       this.groundFree = [];
+      // The tile sprites that carry newly seen ground between bakes go under the chunks, not over
+      // them: over them, they hid the shade baked under each tree and rock, which then came back
+      // at the next bake, a few times a second all along the edge of the haze
+      this.groundSpriteLayer = this.add.layer().setDepth(this.world.groundLayer.depth - 1);
       this.bakeStamp = this.make.image({ key: 'xmas_pool', add: false });
       this.onGround = this.groundOnlyBlend();
       this.lanternGlows = [];
@@ -268,7 +275,7 @@ var XmasScenes = (function() {
     // --- What stands on it ---------------------------------------------------------
 
     buildProps: function() {
-      var L = this.level;
+      var L = this.level, tree = null;
       for (var i = 0; i < L.tiles.length; i++) {
         var t = L.tiles[i];
         this.tileProps[i] = [];
@@ -280,8 +287,12 @@ var XmasScenes = (function() {
         if (t.kind === 'lantern') {
           this.lanternGlows.push({ x: p.x + (entry.light.x - entry.anchor.x) * entry.w, y: p.y + (entry.light.y - entry.anchor.y) * entry.h, idx: i });
         }
-        if (t.kind === 'xmas_tree') this.hangBulbs(i, t, p, entry);
+        if (t.kind === 'xmas_tree') {
+          this.hangBulbs(i, t, p, entry);
+          tree = t;
+        }
       }
+      if (tree) this.castTreeGlow(tree);     // once every tile has its list: the pools lie on the tiles round it
     },
 
     /**
@@ -301,6 +312,28 @@ var XmasScenes = (function() {
       var k = this.tileProps[i].indexOf(img);
       if (k !== -1) this.tileProps[i].splice(k, 1);
       this.world.dropProp(img);
+    },
+
+    /** The colours of the tree's lights lying on the snow round it */
+    castTreeGlow: function(t) {
+      var L = this.level, R = this.reveal, G = TREE_GLOW;
+      for (var k = 0; k < G.pools; k++) {
+        var a = (k + 0.5) / G.pools * Math.PI * 2;
+        var gx = t.gx + Math.cos(a) * G.ring, gy = t.gy + Math.sin(a) * G.ring;
+        var tile = GridKit.tileAt(L, Math.round(gx), Math.round(gy));
+        if (!tile) continue;
+        var i = this.idx(tile.gx, tile.gy), p = IsoModel.gridToIso(gx, gy);
+        var img = this.add.image(p.x, p.y, 'xmas_pool_white').setScale(G.scale);
+        img.ownTint = BULBS[k % BULBS.length];
+        img.share = G.high;
+        this.addTileProp(i, img, { ground: true });
+        if (REDUCED_MOTION) continue;
+        img.cemTween = this.tweens.add({
+          targets: img, share: { from: G.high, to: G.low }, duration: 1400 + (k * 389) % 900, yoyo: true, repeat: -1,
+          ease: 'Sine.easeInOut', delay: (k * 271) % 1200,
+          onUpdate: (function(img, i) { return function() { img.setAlpha(CemReveal.alphaAt(R, i) * img.share); }; })(img, i)
+        });
+      }
     },
 
     /** Coloured lights wound round the tree in the square, each on its own blink */
@@ -373,6 +406,7 @@ var XmasScenes = (function() {
       this.marksAt = 0;
       this.flakes = [];
       this.flakePos = { x: 0, y: 0, scale: 1, alpha: 1 };
+      this.flakeScroll = { x: 0, y: 0, mx: null, my: null };
       if (REDUCED_MOTION) return;
       for (var i = 0; i < XmasSnow.CFG.FLAKES; i++) {
         this.flakes.push(this.add.image(0, 0, 'xmas_flake').setScrollFactor(0).setDepth(1e6 + 1).setVisible(false));
@@ -388,11 +422,20 @@ var XmasScenes = (function() {
         for (var m = 0; m < snow.marks.length; m++) this.showMark(snow, snow.marks[m]);
         this.animals.refill();
       }
+      // how far the view has panned, in screen px, added up frame by frame: from scrollX * zoom a pinch
+      // moved every flake by thousands of px, and the snow shot up the screen as the view zoomed in
+      var fs = this.flakeScroll, z = cam.zoom;
+      if (fs.mx !== null) {
+        fs.x += (cam.midPoint.x - fs.mx) * z;
+        fs.y += (cam.midPoint.y - fs.my) * z;
+      }
+      fs.mx = cam.midPoint.x;
+      fs.my = cam.midPoint.y;
       if (!strength && !this.snowing) return;
       this.snowing = strength > 0;
-      var w = this.scale.width, h = this.scale.height, z = cam.zoom, p = this.flakePos;
+      var w = this.scale.width, h = this.scale.height, p = this.flakePos;
       for (var i = 0; i < this.flakes.length; i++) {
-        XmasSnow.flakeAt(i, L.clockMs, w, h, cam.scrollX * z, cam.scrollY * z, strength, p);
+        XmasSnow.flakeAt(i, L.clockMs, w, h, fs.x, fs.y, strength, p);
         var img = this.flakes[i];
         if (p.alpha <= 0) { img.setVisible(false); continue; }
         // a still object is zoomed about the middle of the screen with everything else: undo that

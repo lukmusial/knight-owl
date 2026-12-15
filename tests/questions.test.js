@@ -217,4 +217,32 @@ TestRunner.suite('Questions Module', () => {
       'Correct answer should appear in different positions across multiple calls'
     );
   });
+
+  TestRunner.test('a word just asked does not come back, nor its other half, even once every question has been asked', () => {
+    Questions.init();
+    Questions.addQuestions(VOCABULARY_XMAS_QUESTIONS);
+    // a snowball fight and a rematch or two: hard Christmas words, far more of them than there are
+    var keys = [];
+    for (var i = 0; i < 200; i++) {
+      var q = Questions.getQuestion(3, null, false, { tag: 'xmas', exact: true });
+      keys.push(q.id.replace('_rev', ''));
+    }
+    var hard = XMAS_WORDS.filter(function(w) { return w[2] === 3; }).length;
+    TestRunner.assert(hard >= 20, 'enough hard Christmas words for a fight and its rematches: ' + hard);
+    for (var k = 1; k < keys.length; k++) {
+      var back = keys.slice(Math.max(0, k - 10), k);
+      TestRunner.assert(back.indexOf(keys[k]) === -1, 'word ' + keys[k] + ' asked again within ten, at ' + k);
+    }
+    Questions.init();
+  });
+
+  TestRunner.test('with only a few questions left to draw from, one still comes', () => {
+    Questions.init();
+    var few = [0, 1].map(function(n) {
+      return { id: 'few_' + n, difficulty: 1, category: 'vocabulary', tag: 'few', prompt: 'p', options: ['a', 'b', 'c', 'd'], correctIndex: 0 };
+    });
+    Questions.addQuestions(few);
+    for (var i = 0; i < 6; i++) TestRunner.assert(Questions.getQuestion(1, null, false, { tag: 'few' }), 'a question at draw ' + i);
+    Questions.init();
+  });
 });

@@ -12,13 +12,15 @@
 
 var XmasQuest = (function() {
   var CFG = {
-    QUOTA: 15,                  // presents Santa needs
-    HUSKIES: 5,
-    HIDDEN: 10,                 // presents lying about; the rest are thanks for help
-    IN_VILLAGE: 5,              // this many of them within VILLAGE_R of the tree
+    PRESENTS: 15,               // there are this many in the village
+    QUOTA: 12,                  // and Santa needs this many of them
+    HUSKIES: 5,                 // there are this many to win
+    HUSKIES_NEEDED: 4,          // and Santa needs this many of them
+    HIDDEN: 5,                  // presents lying about; the other ten are thanks for help (nine characters and the husky on the ice)
+    IN_VILLAGE: 2,              // this many of them within VILLAGE_R of the tree
     VILLAGE_R: 17,
     OFF_ROAD: 9,                // none lies farther than this from a road: the forest between them is too big to comb through
-    TRAILS: 5,                  // hidden presents an elf's footprints lead to
+    TRAILS: 3,                  // hidden presents an elf's footprints lead to
     TRAIL_MIN: 5,               // tiles long
     TRAIL_MAX: 13,
     ASTRAY: { min: 8, max: 14, lane: 3, way: 22 },   // the lost husky: tiles from where its lane ends, off any lane, and its paw prints at most
@@ -31,7 +33,9 @@ var XmasQuest = (function() {
     PULLS: 3,                   // right answers that free the present in the ice
     QUIZ_SHARE: 0.4,
     MATCHING_SHARE: 0.3,        // the rest build a sentence
-    COLOURS: 6                  // present_0 .. present_5 of the kit
+    COLOURS: 6,                 // present_0 .. present_5 of the kit
+    // the penguins (`wanders` in data/village.js) stroll about their place and block nobody
+    STROLL: { roam: 3, speed: 0.75, stop: 3.5, restMin: 1800, restMax: 5500, apart: 1.6, longest: 7 }
   };
   var SOLID = { tree: 1, rock: 1, house: 1, fort: 1, snowman: 1, xmas_tree: 1 };
 
@@ -156,13 +160,13 @@ var XmasQuest = (function() {
     return best;
   }
 
-  /** The gang's leader stands at the back of the fort, a mate on either side */
+  /** The gang's leader stands at the back of the fort, a mate on either side, clear of the towers at the ends of its arms */
   function manFort(level) {
     var f = XmasModel.landmark(level, 'fort'), back = { dx: 0, dy: 0 };
     GridKit.DIRS.forEach(function(d) {
       if (GridKit.tileAt(level, f.gx + 3 * d.dx, f.gy + 3 * d.dy).kind === 'fort' && GridKit.tileAt(level, f.gx - 3 * d.dx, f.gy - 3 * d.dy).kind !== 'fort') back = d;
     });
-    return { gx: f.gx + back.dx, gy: f.gy + back.dy, mates: [-2, 2].map(function(side) { return { gx: f.gx - back.dy * side, gy: f.gy + back.dx * side }; }) };
+    return { gx: f.gx + back.dx, gy: f.gy + back.dy, mates: [-1, 1].map(function(side) { return { gx: f.gx - back.dy * side, gy: f.gy + back.dx * side }; }) };
   }
 
   function placeVillagers(level, rng, taken) {
@@ -174,7 +178,18 @@ var XmasQuest = (function() {
         request: rng.int(def.requests.length), type: encounterType(rng), helped: false, retryAt: 0 };
       v.mates = (at && at.mates) || [];
       v.trail = (at && at.trail) || null;
-      if (at) { [v].concat(v.mates).forEach(function(w) { occupy(level, w); taken.push(w); }); }
+      if (at) {
+        [v].concat(v.mates).forEach(function(w) {
+          occupy(level, w);
+          taken.push(w);
+        });
+      }
+      if (def.wanders) {
+        v.home = { gx: v.gx, gy: v.gy };
+        v.x = v.gx;
+        v.y = v.gy;
+        v.stroll = { path: [], restMs: 0, dx: 0, dy: 1, walking: false };
+      }
       return v;
     });
   }
@@ -183,7 +198,7 @@ var XmasQuest = (function() {
   function placeLakeHusky(level) {
     var l = level.plan.lake;
     var dog = { id: 'lake_husky', def: typeof LAKE_HUSKY !== 'undefined' ? LAKE_HUSKY : null, gx: l.gx, gy: l.gy, pulled: 0, helped: false, retryAt: 0 };
-    dog.hole = { x: l.gx + 0.62, y: l.gy - 0.62 };       // straight to its right on the screen
+    dog.hole = { x: l.gx + 0.52, y: l.gy - 0.52 };       // straight to its right on the screen, the ribbon's length off
     occupy(level, dog);
     occupy(level, { gx: l.gx + 1, gy: l.gy - 1 });
     level.lakeHusky = dog;
@@ -318,6 +333,14 @@ var XmasQuest = (function() {
     level.letterRead = false;
     level.trixieBeaten = false;        // the duel on Santa's steps
     level.spokeTo = null;              // who he has just turned down and is still beside
+    // the penguins held their tiles while the rest was laid out, so a seed's village is what it was;
+    // now they let go of them, to walk about
+    level.strollRng = GridKit.makeRng(GridKit.mixSeed(level.seed, 303));   // not saved: a stroll starts again from home
+    level.villagers.forEach(function(v) {
+      if (!v.stroll) return;
+      GridKit.tileAt(level, v.gx, v.gy).walk = true;
+      v.stroll.restMs = CFG.STROLL.restMin * level.strollRng();
+    });
     XmasSleigh.create(level);
     return level;
   }
@@ -334,7 +357,7 @@ var XmasQuest = (function() {
 
   function away(level, who) {
     return Math.min.apply(null, XmasSleigh.reach(level).map(function(p) {
-      var dx = p.x - who.gx, dy = p.y - who.gy;
+      var dx = p.x - (who.x === undefined ? who.gx : who.x), dy = p.y - (who.y === undefined ? who.gy : who.y);
       return Math.sqrt(dx * dx + dy * dy);
     }));
   }
@@ -360,6 +383,65 @@ var XmasQuest = (function() {
       if (d <= (v === level.lakeHusky ? CFG.LAKE_TALK : CFG.TALK) && d < bestD) { bestD = d; best = v; }
     });
     return best;
+  }
+
+  /** Somewhere near home a penguin may walk to: snow, a lane or the ice (it is a penguin), off the doorsteps, clear of the others */
+  function strollTarget(level, v) {
+    var S = CFG.STROLL, rng = level.strollRng;
+    for (var tries = 0; tries < 12; tries++) {
+      var gx = v.home.gx + Math.round((rng() * 2 - 1) * S.roam), gy = v.home.gy + Math.round((rng() * 2 - 1) * S.roam);
+      var t = GridKit.tileAt(level, gx, gy);
+      if (!t || !t.walk || t.kind === 'door' || (gx === v.gx && gy === v.gy)) continue;
+      var here = { gx: gx, gy: gy };
+      var crowded = level.villagers.some(function(o) {
+        return o !== v && GridKit.euclid(here, o.stroll ? { gx: o.x, gy: o.y } : o) < S.apart;
+      });
+      if (crowded) continue;
+      var way = GridKit.astar(level, { gx: v.gx, gy: v.gy }, here, function(tile) { return tile.walk && tile.kind !== 'door' ? 1 : Infinity; }, true);
+      if (way.length > 1 && way.length <= S.longest) return way.slice(1);
+    }
+    return null;
+  }
+
+  /**
+   * The penguins' walk about their place, one frame of it: a few tiles at a
+   * waddle, a rest, another way. One stops when Mr Owl comes near, so he can
+   * speak to it, and goes on once he has left. They block nobody.
+   * @param {Object} owl - { x, y } where Mr Owl is
+   */
+  function stroll(level, owl, ms) {
+    var S = CFG.STROLL;
+    level.villagers.forEach(function(v) {
+      var st = v.stroll;
+      if (!st) return;
+      var ox = owl.x - v.x, oy = owl.y - v.y;
+      st.walking = false;
+      if (ox * ox + oy * oy <= S.stop * S.stop) return;
+      if (!st.path.length) {
+        if (st.restMs > 0) { st.restMs -= ms; return; }
+        st.path = strollTarget(level, v) || [];
+        if (!st.path.length) { st.restMs = S.restMin; return; }
+      }
+      var step = S.speed * ms / 1000;
+      while (step > 0 && st.path.length) {
+        var next = st.path[0], dx = next.gx - v.x, dy = next.gy - v.y, d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= step) {
+          v.x = next.gx;
+          v.y = next.gy;
+          st.path.shift();
+          step -= d;
+        } else {
+          v.x += dx / d * step;
+          v.y += dy / d * step;
+          step = 0;
+        }
+        if (d > 1e-6) { st.dx = dx; st.dy = dy; }
+      }
+      st.walking = true;
+      v.gx = Math.round(v.x);
+      v.gy = Math.round(v.y);
+      if (!st.path.length) st.restMs = S.restMin + (S.restMax - S.restMin) * level.strollRng();
+    });
   }
 
   /** "Not now": they stay quiet until he has walked off and come back */
@@ -416,12 +498,61 @@ var XmasQuest = (function() {
 
   /** What Santa is still waiting for */
   function missing(level) {
-    return { presents: Math.max(0, CFG.QUOTA - level.presentsFound), huskies: Math.max(0, CFG.HUSKIES - level.huskies.length) };
+    return { presents: Math.max(0, CFG.QUOTA - level.presentsFound), huskies: Math.max(0, CFG.HUSKIES_NEEDED - level.huskies.length) };
   }
 
   function doorOpens(level) {
     var m = missing(level);
     return m.presents === 0 && m.huskies === 0;
+  }
+
+  /**
+   * Everything still to be had that Santa needs: hidden presents not yet
+   * found, whoever gives a present or a husky for help, and once he has
+   * enough of both, Santa's door. A kind he has enough of drops out.
+   * @returns {Array} [{ kind: 'present'|'husky'|'santa', gx, gy, id }]
+   */
+  function goals(level) {
+    var m = missing(level), list = [];
+    if (!m.presents && !m.huskies) {
+      var santa = level.buildings.filter(function(b) { return b.role === 'santa'; })[0];
+      return santa ? [{ kind: 'santa', gx: santa.door.gx, gy: santa.door.gy, id: 'santa' }] : [];
+    }
+    if (m.presents) {
+      level.presents.forEach(function(p) {
+        if (!p.found) list.push({ kind: 'present', gx: p.gx, gy: p.gy, id: 'present_' + p.id });
+      });
+    }
+    level.villagers.concat(level.lakeHusky).forEach(function(v) {
+      var reward = v === level.lakeHusky ? 'husky' : v.def && v.def.reward;
+      var wanted = v === level.lakeHusky ? m.huskies || m.presents : reward === 'present' ? m.presents : reward === 'husky' ? m.huskies : 0;      // the husky on the ice brings a present too
+      if (!v.helped && wanted) list.push({ kind: reward, gx: v.gx, gy: v.gy, id: v.id });
+    });
+    return list;
+  }
+
+  /**
+   * The nearest of `goals`, as the crow flies from Mr Owl (or the lead dog)
+   * @returns {Object|null} { kind, gx, gy, id, dist }
+   */
+  function nearestGoal(level) {
+    var best = null;
+    goals(level).forEach(function(g) {
+      var d = away(level, g);
+      if (!best || d < best.dist) { best = g; best.dist = d; }
+    });
+    return best;
+  }
+
+  /**
+   * Which way something lies on the screen, from Mr Owl: degrees clockwise
+   * from straight up. A step along +gx goes right and down the screen, one
+   * along +gy left and down (tiles are twice as wide as they are tall).
+   */
+  function bearing(level, to) {
+    var o = GridKit.owlPos(level), dx = to.gx - o.x, dy = to.gy - o.y;
+    var sx = dx - dy, sy = (dx + dy) / 2;
+    return (Math.atan2(sx, -sy) * 180 / Math.PI + 360) % 360;
   }
 
   /** Everything is found, and Trixie stands in the way */
@@ -470,6 +601,7 @@ var XmasQuest = (function() {
     away: away,
     thinking: thinking,
     approached: approached,
+    stroll: stroll,
     decline: decline,
     settle: settle,
     pull: pull,
@@ -477,6 +609,9 @@ var XmasQuest = (function() {
     helpedCount: helpedCount,
     missing: missing,
     doorOpens: doorOpens,
+    goals: goals,
+    nearestGoal: nearestGoal,
+    bearing: bearing,
     trixieWaits: trixieWaits,
     exportState: exportState,
     loadState: loadState

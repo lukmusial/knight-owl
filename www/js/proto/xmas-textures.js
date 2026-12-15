@@ -217,7 +217,7 @@ var XmasTextures = (function() {
       case 'tree': return { name: 'tree_' + (t.variant % 6), flip: t.variant >= 6 };
       case 'rock': return { name: 'rock_' + (t.variant % 3), scale: ROCK_SCALE[t.variant % 3], flip: t.variant >= 6 };
       case 'snowman': return { name: 'snowman_' + (t.variant % 2) };
-      case 'fort': return { name: 'fort', scale: 0.95, flip: t.variant % 2 === 1 };
+      case 'fort': return { name: t.piece === 'tower' ? 'fort_tower' : t.piece === 'y' ? 'fort_wall_y' : 'fort_wall_x' };
       case 'lantern': return { name: 'lantern' };
       case 'xmas_tree': return { name: 'xmas_tree' };
       default: return null;
@@ -374,6 +374,17 @@ var XmasTextures = (function() {
       g.addColorStop(0.35, 'rgba(255,214,166,0.5)');
       g.addColorStop(0.7, 'rgba(255,206,160,0.16)');
       g.addColorStop(1, 'rgba(255,200,160,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+    });
+    // the same pool in white, for coloured light: the tree's bulbs tint it
+    paint(scene, 'xmas_pool_white', 256, 128, function(ctx) {
+      ctx.scale(1, 0.5);
+      var g = ctx.createRadialGradient(128, 128, 4, 128, 128, 126);
+      g.addColorStop(0, 'rgba(255,255,255,0.9)');
+      g.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+      g.addColorStop(0.75, 'rgba(255,255,255,0.14)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 256);
     });

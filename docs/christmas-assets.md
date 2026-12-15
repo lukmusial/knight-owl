@@ -20,7 +20,7 @@ picture from FLUX.1-schnell (Apache-2.0) that still has to be turned into a 3D m
 | 11 | Presents | Boxes from the village kit | Kenney Holiday Kit 2.0, CC0 | Render the sprites |
 | 12 | Snowball fight screen | B, snow fort from the side | Generated | Done: painted again without elves, who are sprites |
 | 13 | Fencing screen | B, Santa's front steps | Generated | Done |
-| 14 | Music | A, sleigh bells: `www/assets/music/christmas-sleighbells.mp3` | Four samples made with ACE-Step 1.5 (MIT) on this Mac: sleigh bells, music box, highlander fiddles, sneaky elves | More options from the online generators are still to be tried |
+| 14 | Music | A, sleigh bells: `www/assets/music/christmas-sleighbells.mp3` for the village; G, sleigh gallop: `christmas-duel.mp3` for the candy-cane duel (2026-12-15) | Four samples made with ACE-Step 1.5 (MIT) on this Mac (sleigh bells, music box, highlander fiddles, sneaky elves) and four with Stable Audio on the `stabilityai/stable-audio-3` Space (celesta waltz, jazz trio, sleigh gallop, folk winter) | Done; the other six were dropped |
 | 15 | Forest animals | Fox, squirrel, robin, crow and jay from Chislehurst Bears | Fox: Quaternius, CC0 (`Bc97C66HKi` on Poly Pizza). Squirrel: "SQUIRREL" by Danni Bittman, CC-BY 3.0 (`1-x1WzixbjR`), rigged and animated. Birds: "Animated Bird, Pigeon" by dudecon, CC-BY 4.0 (Sketchfab `797d27b68af3453e865149435df6aa30`), reshaped and recoloured | Done: `tools/christmas3d/render_animals.sh`. The authors are credited on the launch screen and in the README. The woodpecker was left out: these spruces show no trunk to tap on |
 
 Rules for the fight screens: the question and its answers sit in a bar below the scene, the elves hold no words,

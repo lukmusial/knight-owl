@@ -63,6 +63,15 @@ TestRunner.suite('XmasModel', () => {
       TestRunner.assertEqual(XmasModel.tileAt(L, sq.gx, sq.gy).kind, K.xmas_tree, 'the tree in the square');
       TestRunner.assertEqual(XmasModel.tileAt(L, L.plan.lake.gx, L.plan.lake.gy).kind, K.ice, 'ice in the middle of the lake');
       TestRunner.assertEqual(count(L, K.fort), 11, 'the whole fort, seed ' + s);
+      // a castle like the snowball fight's: four towers, walls that run the way the fort is turned
+      var forts = L.tiles.filter(function(t) { return t.kind === K.fort; });
+      TestRunner.assertEqual(forts.filter(function(t) { return t.piece === 'tower'; }).length, 4, 'four towers, seed ' + s);
+      forts.forEach(function(t) {
+        if (t.piece === 'tower') return;
+        var dx = t.piece === 'x' ? 1 : 0, dy = 1 - dx;
+        var run = [XmasModel.tileAt(L, t.gx + dx, t.gy + dy), XmasModel.tileAt(L, t.gx - dx, t.gy - dy)];
+        TestRunner.assert(run.some(function(n) { return n && n.kind === K.fort; }), 'a wall runs on along ' + t.piece + ' at ' + t.gx + ',' + t.gy + ', seed ' + s);
+      });
       var pier = XmasModel.landmark(L, 'pier'), ice = false;
       for (var y = -2; y <= 2; y++) for (var x = -2; x <= 2; x++) if (XmasModel.tileAt(L, pier.gx + x, pier.gy + y).kind === K.ice) ice = true;
       TestRunner.assert(ice, 'the shore lies by the ice, seed ' + s);
@@ -239,7 +248,7 @@ TestRunner.suite('XmasModel', () => {
     TestRunner.test('every sprite of the village and Mr Owl\'s sheet are there', () => {
       var fs = require('fs'), dir = __dirname + '/../www/assets/proto/iso/';
       var kit = JSON.parse(fs.readFileSync(dir + 'christmas/christmas.json', 'utf8')).sprites;
-      ['cottage_0', 'cottage_4', 'santa_house', 'stable', 'tree_5', 'rock_2', 'snowman_1', 'fort', 'lantern', 'xmas_tree'].forEach(function(n) {
+      ['cottage_0', 'cottage_4', 'santa_house', 'stable', 'tree_5', 'rock_2', 'snowman_1', 'fort_wall_x', 'fort_wall_y', 'fort_tower', 'lantern', 'xmas_tree'].forEach(function(n) {
         TestRunner.assert(kit[n] && fs.existsSync(dir + 'christmas/' + kit[n].file), n);
       });
       TestRunner.assert(kit.lantern.light, 'the lantern says where its flame is');

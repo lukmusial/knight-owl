@@ -145,23 +145,59 @@
    "h": 304,
    "w": 329
   },
-  "fort": {
+  "fort_tower": {
    "anchor": {
-    "x": 0.4943,
-    "y": 0.5646
+    "x": 0.5,
+    "y": 0.8676
    },
    "bbox": [
-    1.94,
-    1.347,
-    0.414
+    0.92,
+    0.92,
+    1.76
    ],
-   "file": "fort.png",
+   "file": "fort_tower.png",
+   "footprint": {
+    "h": 1,
+    "w": 1
+   },
+   "h": 164,
+   "w": 90
+  },
+  "fort_wall_x": {
+   "anchor": {
+    "x": 0.5052,
+    "y": 0.7437
+   },
+   "bbox": [
+    1.0,
+    0.52,
+    0.64
+   ],
+   "file": "fort_wall_x.png",
    "footprint": {
     "h": 1,
     "w": 1
    },
    "h": 95,
-   "w": 176
+   "w": 97
+  },
+  "fort_wall_y": {
+   "anchor": {
+    "x": 0.5052,
+    "y": 0.7516
+   },
+   "bbox": [
+    0.52,
+    1.0,
+    0.64
+   ],
+   "file": "fort_wall_y.png",
+   "footprint": {
+    "h": 1,
+    "w": 1
+   },
+   "h": 94,
+   "w": 97
   },
   "lantern": {
    "anchor": {

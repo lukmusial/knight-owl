@@ -76,11 +76,11 @@ var XmasCards = (function() {
   /**
    * Santa's letter
    * @param {Object} text - SANTA_LETTER
-   * @param {Object} counts - { presents, huskies } to fill in
+   * @param {Object} counts - { presents, huskies, team } to fill in
    */
   function letter(text, counts, then) {
     function fill(s) {
-      return s.replace('{presents}', counts.presents).replace('{huskies}', counts.huskies);
+      return s.replace('{presents}', counts.presents).replace('{huskies}', counts.huskies).replace('{team}', counts.team);
     }
     open('xmas-letter',
       '<div class="modal-content xmas-card xmas-paper">' +

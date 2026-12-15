@@ -23,6 +23,12 @@ var XmasFolk = (function() {
   var ELF_FOOT = { frame: 'foot_', scale: 0.62, alpha: 0.8, stride: 0.34, side: 0.1 };
   var PAW = { frame: 'paw_', scale: 0.95, alpha: 0.95, stride: 0.3, side: 0.09 };
   var TUG_SHOWS = [0.42, 0.6, 0.8, 1];   // how much of the present is out of the ice after 0..3 pulls
+  var ROPE_PIECES = 4;            // the ribbon from the present to the husky's mouth
+  var ROPE_SAG = 14;              // px it hangs down in the middle, before any pull
+  var HEAVE_MS = 640;             // one heave of the husky, and as long easing back
+  var HEAVE_LIFT = 0.06;          // of the present's height that a heave draws it up
+  var WADDLE = { hz: 2.4, tilt: 0.11, hop: 3 };   // a strolling penguin rocks from foot to foot (it has no walk clip)
+  var FADE_S = 0.35;              // a stroller comes out of the haze, or goes into it, in this time
 
   function sheetKey(kind) {
     return 'folk_' + kind;
@@ -119,13 +125,18 @@ var XmasFolk = (function() {
       var state = stateOf(rec.v);
       if (state === rec.state) return;
       rec.state = state;
-      if (rec.bubble) { drop(rec.tile, rec.bubble); rec.bubble = null; }
+      if (rec.bubble) {
+        if (rec.strolls) { scene.world.removeDynamic(rec.bubble); rec.bubble.destroy(); } else drop(rec.tile, rec.bubble);
+        rec.bubble = null;
+      }
       if (state === 'helped' || !rec.sprite) return;
       var p = iso(rec.v.gx, rec.v.gy);
       var img = scene.add.image(p.x, p.y - MAP_H[rec.v.def.kind] - 22, state === 'asking' ? 'xmas_ask' : 'xmas_wait')
         .setDepth(rec.sprite.depth + 0.6);
       img.ownTint = 0xffffff;
-      rec.bubble = add(rec.tile, bobbing(img, state === 'asking' ? 7 : 3, state === 'asking' ? 620 : 1300));
+      // a stroller's bubble goes where it goes, and bobs in drawStroller
+      if (rec.strolls) img.setAlpha(0);
+      rec.bubble = rec.strolls ? img : add(rec.tile, bobbing(img, state === 'asking' ? 7 : 3, state === 'asking' ? 620 : 1300));
     }
 
     function buildPeople() {
@@ -133,6 +144,15 @@ var XmasFolk = (function() {
         var rec = people[v.id] = { v: v, tile: tileOf(v), sprite: null, bubble: null, pet: null, marks: [], mates: [], state: null, facing: 'down', flip: false };
         rec.sprite = figure(v.def.kind, v.gx, v.gy);
         if (!rec.sprite) return;
+        if (v.stroll) {
+          // walks about: drawn like the forest animals, with a shadow of its own instead of one baked into the ground
+          rec.strolls = true;
+          rec.alpha = 0;
+          rec.shade = scene.add.image(0, 0, 'xmas_shade').setScale(0.55, 0.45).setVisible(false);
+          rec.sprite.setVisible(false);
+          showBubble(rec);
+          return;
+        }
         scene.standing[rec.tile] = { shade: v.def.kind === 'penguin' || v.def.kind === 'village_elf' ? 0.7 : 1, h: 0.9, r: 0.24 };
         add(rec.tile, rec.sprite);
         // a husky to be won stands at their side until it is
@@ -150,15 +170,44 @@ var XmasFolk = (function() {
       });
     }
 
+    var FACINGS = ['down', 'down_right', 'right', 'up_right', 'up'];
+
+    /** A penguin on its stroll: where it is now, how much of it the haze lets through, its waddle and its bubble */
+    function drawStroller(rec, now, dt) {
+      var v = rec.v, st = v.stroll, i = GridKit.index(L, v.gx, v.gy);
+      var want = CemReveal.alphaAt(scene.reveal, i);
+      rec.alpha += Math.max(-dt / FADE_S, Math.min(dt / FADE_S, want - rec.alpha));
+      var p = iso(v.x, v.y), view = scene.world.viewRect();
+      var shown = rec.alpha > 0.01 && p.x > view.left - 90 && p.x < view.right + 90 && p.y > view.top - 60 && p.y < view.bottom + 240;
+      [rec.sprite, rec.shade, rec.bubble].forEach(function(img) { if (img) scene.world.setActive(img, shown); });
+      if (!shown) return;
+      var depth = IsoModel.depthKey(v.x, v.y, OutdoorScene.LAYERS.token) + 0.1;
+      var phase = now / 1000 * WADDLE.hz * Math.PI * 2;
+      var walking = st.walking && !still && !rec.cheering;
+      rec.sprite.setPosition(p.x, p.y - (walking ? Math.abs(Math.sin(phase)) * WADDLE.hop : 0))
+        .setRotation(walking ? Math.sin(phase) * WADDLE.tilt : 0)
+        .setDepth(depth).setAlpha(rec.alpha).setTint(scene.tintAt(i));
+      scene.world.placeDynamic(rec.sprite, v.gx, v.gy);
+      rec.shade.setPosition(p.x, p.y).setDepth(depth - 1.5).setAlpha(rec.alpha * 0.7);
+      scene.world.placeDynamic(rec.shade, v.gx, v.gy);
+      if (rec.bubble) {
+        var bob = still ? 0 : (Math.sin(now / (rec.state === 'asking' ? 620 : 1300) * Math.PI) * 0.5 + 0.5) * (rec.state === 'asking' ? 7 : 3);
+        rec.bubble.setPosition(p.x, p.y - MAP_H[v.def.kind] - 22 - bob).setDepth(depth + 0.6).setAlpha(rec.alpha);
+        scene.world.placeDynamic(rec.bubble, v.gx, v.gy);
+      }
+    }
+
     function turnToOwl() {
       var o = GridKit.owlPos(L);
       for (var id in people) {
         if (!people.hasOwnProperty(id)) continue;
         var rec = people[id];
         if (!rec.sprite || rec.cheering) continue;
-        var dx = o.x - rec.v.gx, dy = o.y - rec.v.gy;
+        var st = rec.v.stroll;
+        var dx = o.x - (st ? rec.v.x : rec.v.gx), dy = o.y - (st ? rec.v.y : rec.v.gy);
         var near = dx * dx + dy * dy <= LOOK * LOOK;
-        var f = near ? CemMonsters.facingFor(dx, dy, ['down', 'down_right', 'right', 'up_right', 'up']) : { facing: 'down', flip: false };
+        var f = st && st.walking ? CemMonsters.facingFor(st.dx, st.dy, FACINGS)
+          : near ? CemMonsters.facingFor(dx, dy, FACINGS) : st ? { facing: rec.facing || 'down', flip: rec.flip } : { facing: 'down', flip: false };
         if (f.facing === rec.facing && f.flip === rec.flip) continue;
         rec.facing = f.facing;
         rec.flip = f.flip;
@@ -278,20 +327,43 @@ var XmasFolk = (function() {
       if (!lake.entry) return;
       lake.box = add(i, scene.add.image(h.x, h.y, lake.entry.key).setOrigin(0.5, 0).setScale(0.8).setDepth(depth + 0.1));
       lake.mouth = { x: p.x + 40, y: p.y - 33 };
-      lake.strap = scene.add.image(lake.mouth.x, lake.mouth.y, 'xmas_strap').setOrigin(0, 0.5).setDepth(depth + 0.2);
-      lake.strap.ownTint = 0xffffff;
-      add(i, lake.strap);
+      // the present's ribbon, from its bow to the husky's teeth, in a few pieces so it can sag
+      lake.strap = [];
+      for (var n = 0; n < ROPE_PIECES; n++) {
+        var piece = scene.add.image(lake.mouth.x, lake.mouth.y, 'xmas_strap').setOrigin(0, 0.5).setDepth(depth + 0.2);
+        piece.ownTint = 0xffffff;
+        lake.strap.push(add(i, piece));
+      }
       lake.hole = h;
+      lake.heave = 0;
       showTug(dog.pulled, false);
+      if (still) return;
+      // the husky heaves with its tug: the rope goes taut and the present jerks up, then both ease back
+      var heave = scene.tweens.add({ targets: lake, heave: 1, duration: HEAVE_MS, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+        onUpdate: function() { if (lake.box) setTug(lake.shown); } });
+      lake.box.cemTween = heave;
     }
 
-    /** The present stands as far out of the hole as it has been pulled; the strap follows its bow */
+    /**
+     * The present stands as far out of the hole as it has been pulled; the
+     * ribbon runs from its bow to the husky's mouth, sagging less the harder
+     * it is pulled, and the husky's heave lifts the present a little.
+     */
     function setTug(shown) {
-      var e = lake.entry, k = lake.box.scaleX;
+      var e = lake.entry, k = lake.box.scaleX, lift = HEAVE_LIFT * lake.heave * (shown < 1 ? 1 : 0);
       lake.shown = shown;
-      lake.box.setCrop(0, 0, e.w, e.h * shown).setY(lake.hole.y + 5 - e.h * k * shown);
-      var dx = lake.hole.x - 10 - lake.mouth.x, dy = lake.box.y + 10 - lake.mouth.y;
-      lake.strap.setRotation(Math.atan2(dy, dx)).setDisplaySize(Math.sqrt(dx * dx + dy * dy), 6);
+      var out = Math.min(1, shown + lift);
+      lake.box.setCrop(0, 0, e.w, e.h * out).setY(lake.hole.y + 5 - e.h * k * out);
+      var a = lake.mouth, b = { x: lake.hole.x - 6, y: lake.box.y + 8 };
+      var sag = ROPE_SAG * (1 - shown) * (1 - 0.7 * lake.heave);
+      var last = a;
+      for (var n = 1; n <= ROPE_PIECES; n++) {
+        var t = n / ROPE_PIECES, at = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + sag * 4 * t * (1 - t) };
+        var dx = at.x - last.x, dy = at.y - last.y;
+        // each piece a hair longer, so the joins never show a gap
+        lake.strap[n - 1].setPosition(last.x, last.y).setRotation(Math.atan2(dy, dx)).setDisplaySize(Math.sqrt(dx * dx + dy * dy) + 1.5, 5);
+        last = at;
+      }
     }
 
     function showTug(pulled, moving) {
@@ -306,8 +378,9 @@ var XmasFolk = (function() {
     function freeLake(then) {
       if (!lake || !lake.box) { if (then) then(); return; }
       var at = { x: lake.hole.x, y: lake.hole.y };
+      if (lake.box.cemTween) lake.box.cemTween.remove();
       drop(lake.i, lake.box);
-      drop(lake.i, lake.strap);
+      lake.strap.forEach(function(piece) { drop(lake.i, piece); });
       lake.box = lake.strap = null;
       scene.puff(at, 10);
       rise('present_0', at, then);
@@ -363,7 +436,15 @@ var XmasFolk = (function() {
 
     // --- every frame, and whenever something happened ---------------------------------------
 
+    var lastNow = 0;
+
     function update(now) {
+      var ms = Math.min(50, lastNow ? now - lastNow : 16);
+      lastNow = now;
+      if (!L.paused) XmasQuest.stroll(L, GridKit.owlPos(L), ms);
+      for (var id in people) {
+        if (people.hasOwnProperty(id) && people[id].strolls && people[id].sprite) drawStroller(people[id], now, ms / 1000);
+      }
       if (now < lookAt) return;
       lookAt = now + LOOK_EVERY_MS;
       turnToOwl();
@@ -398,7 +479,7 @@ var XmasFolk = (function() {
       ambush: ambush,
       standAside: standAside,
       /** Where somebody stands on the map, for what flies up from them */
-      placeOf: function(id) { var v = XmasQuest.byId(L, id); return iso(v.gx, v.gy); }
+      placeOf: function(id) { var v = XmasQuest.byId(L, id); return v.stroll ? iso(v.x, v.y) : iso(v.gx, v.gy); }
     };
   }
 

@@ -68,9 +68,11 @@ function check(ok, what) {
     const click = sel => page.evaluate(s => document.querySelector(s).click(), sel);
     const state = () => page.evaluate(() => {
       const L = ProtoXmas.getLevel();
-      return { presents: L.presentsFound, huskies: L.huskies.length, busy: ProtoXmas.isBusy(), paused: L.paused,
+      return { presents: L.presentsFound, huskies: L.huskies.length, busy: ProtoXmas.isBusy(), paused: L.paused, quota: XmasQuest.CFG.QUOTA, needed: XmasQuest.CFG.HUSKIES_NEEDED,
         hud: Array.from(document.querySelectorAll('.hud-goal b')).map(b => b.textContent).join(' ') };
     });
+    /** What the top bar should read now */
+    const hudWant = st => done.presents + '/' + st.quota + ' ' + done.huskies + '/' + st.needed;
     /** Put Mr Owl beside somebody, on the side nearest the viewer */
     const beside = id => page.evaluate(who => {
       const L = ProtoXmas.getLevel(), v = XmasQuest.byId(L, who);
@@ -126,7 +128,7 @@ function check(ok, what) {
     await click('.xmas-go');
     await wait(300);
     check(!(await state()).busy, 'and Mr Owl can set off');
-    check((await state()).hud === '0/15 0/5', 'the top bar counts presents and huskies: ' + (await state()).hud);
+    { const st = await state(); check(st.hud === '0/12 0/4' && st.quota === 12 && st.needed === 4, 'the top bar counts presents and huskies: ' + st.hud); }
 
     console.log('a request turned down');
     await beside('pola');
@@ -183,7 +185,7 @@ function check(ok, what) {
       // the reward lands once the thanks have played, later on a slow machine
       await page.waitForFunction(d => { const L = ProtoXmas.getLevel(); return L.presentsFound === d.presents && L.huskies.length === d.huskies; }, { timeout: 10000 }, done).catch(() => {});
       const s = await state();
-      check(s.presents === done.presents && s.huskies === done.huskies && s.hud === done.presents + '/15 ' + done.huskies + '/5', 'the reward is counted: ' + s.hud);
+      check(s.presents === done.presents && s.huskies === done.huskies && s.hud === hudWant(s), 'the reward is counted: ' + s.hud);
     }
 
     console.log('a wrong answer');
@@ -224,7 +226,7 @@ function check(ok, what) {
     await shot('found');
     await wait(1200);
     done.presents++;
-    check((await state()).hud === done.presents + '/15 ' + done.huskies + '/5', 'walked over and counted: ' + (await state()).hud);
+    { const st = await state(); check(st.hud === hudWant(st), 'walked over and counted: ' + st.hud); }
 
     await page.evaluate(() => ProtoXmas.getLevel().villagers.forEach(v => { v.retryAt = v.hushed; }));
 
@@ -256,7 +258,7 @@ function check(ok, what) {
     await wait(1500);
     done.presents++;
     done.huskies++;
-    check((await state()).hud === done.presents + '/15 ' + done.huskies + '/5', 'a present and a husky: ' + (await state()).hud);
+    { const st = await state(); check(st.hud === hudWant(st), 'a present and a husky: ' + st.hud); }
 
     console.log('the big map');
     await page.evaluate(() => ProtoXmas.openMap());
@@ -280,7 +282,8 @@ function check(ok, what) {
     await atDoor();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.toast')).some(t => /locked/.test(t.textContent)), { timeout: 8000 });
     const said = await page.evaluate(() => Array.from(document.querySelectorAll('.toast')).map(t => t.textContent).join(' '));
-    check(said.indexOf('presents ' + (15 - done.presents)) !== -1 && said.indexOf('huskies ' + (5 - done.huskies)) !== -1, said);
+    const quota = await state();
+    check(said.indexOf('presents ' + (quota.quota - done.presents)) !== -1 && said.indexOf('huskies ' + (quota.needed - done.huskies)) !== -1, said);
     await shot('door');
 
     console.log('continuing a saved run');
@@ -288,7 +291,7 @@ function check(ok, what) {
     await open('continue');
     await wait(1500);
     const back = await state();
-    check(back.hud === done.presents + '/15 ' + done.huskies + '/5', 'all is as it was: ' + back.hud);
+    check(back.hud === hudWant(back), 'all is as it was: ' + back.hud);
     check(!back.busy, 'and the letter is not read twice');
     check(errors.length === 0, 'no errors on the page');
   } catch (e) {

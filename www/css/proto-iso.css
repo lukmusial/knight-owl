@@ -232,7 +232,8 @@ body.proto .modal.friendly #monster-name .monster-name-pl { color: var(--hud-gol
 /* the big map's marks */
 .cem-map-dot.asks { background: #ffd25a; box-shadow: 0 0 0 1.5px #c62828; }
 .cem-map-dot.thanked { background: #7fa8d8; box-shadow: 0 0 0 1.5px #ffffff; }
-.cem-map-dot.gift { background: #d8343f; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffd97a; }
+.cem-map-dot.gift { background: linear-gradient(#ffd97a, #ffd97a) center / 3px 100% no-repeat, linear-gradient(#ffd97a, #ffd97a) center / 100% 3px no-repeat, #d8343f; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffd97a; }
+.cem-map-dot.husky { background: radial-gradient(circle at 50% 70%, #ffffff 0 35%, #5a6478 37%); box-shadow: 0 0 0 1.5px #ffffff; }
 .cem-map-dot.santa { background: #a3262b; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffffff; }
 .cem-map-dot.sleigh { background: #8a5a2b; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffe08a; }
 .cem-map-dot.owl-red { background: #c62828; box-shadow: 0 0 0 2px #ffffff; }
@@ -333,4 +334,50 @@ body.proto .arena-answers .answer-btn { flex: 1 1 auto; min-width: 0; min-height
   .arena-say { font-size: 0.9rem; padding: 7px 11px; }
   .arena-score { gap: 6px; }
   .arena-score .label-en, .arena-score .label-pl { display: none; }
+}
+
+/* --- The village: where Mr Owl is and which way the nearest present or husky lies, in the dock --- */
+body.level-christmas #hud-root .hud-ribbon,
+body.level-christmas #hud-root .hud-dock-note { display: none; }
+.hud-guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.hud-guide-dial {
+  position: relative;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+}
+.hud-guide-ring { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+.hud-guide-needle {
+  transform-origin: 32px 32px;
+  transform-box: view-box;
+  transition: transform 0.3s ease-out;
+}
+.hud-guide-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+}
+.hud-guide-icon .hud-icon { width: 26px; height: 26px; display: block; }
+.hud-guide-dial.close .hud-guide-icon { animation: hud-key-pop 1.2s ease infinite; }
+.hud-guide.no-goal .hud-guide-dial,
+.hud-guide.no-goal .hud-guide-goal { display: none; }
+.hud-guide-text { min-width: 0; line-height: 1.25; text-shadow: 0 1px 2px #000; }
+.hud-place .label-en { display: block; font-family: var(--hud-font-title); font-size: 1.05rem; color: var(--rpg-gold, #f1d27a); }
+.hud-place .label-pl,
+.hud-guide-goal .label-pl { display: block; font-style: italic; font-size: 0.8rem; color: var(--rpg-gold-dim, #c9a85a); }
+.hud-guide-goal { margin-top: 4px; }
+.hud-guide-goal .label-en { display: block; font-size: 0.9rem; color: var(--hud-parchment, #e8d9b0); }
+.hud-guide-goal b { color: #fff6da; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .hud-guide-text { display: none; }
+  .hud-guide-dial { flex-basis: 56px; width: 56px; height: 56px; }
 }

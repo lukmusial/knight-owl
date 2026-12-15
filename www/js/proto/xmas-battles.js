@@ -158,6 +158,7 @@ var XmasBattles = (function() {
   var STEP = 70;                                    // how far each touch drives her back
   var OWL_H = 250, TRIXIE_H = 262;
   var SUGAR = ['#ffffff', '#e8283c', '#ffd9de'];
+  var readingMs = XmasFights.readingMs;
 
   function duel(opts) {
     XmasArena.open({
@@ -196,8 +197,13 @@ var XmasBattles = (function() {
       }
 
       function touched() {
+        var said = 0, reading = 0;
         return pass().then(function() {
-          if (taunt) a.say(owl, { en: taunt.reply, pl: taunt.replyPL }, 2600);
+          if (taunt) {
+            reading = readingMs(taunt.reply, taunt.replyPL);
+            said = Date.now();
+            a.say(owl, { en: taunt.reply, pl: taunt.replyPL }, reading);
+          }
           owl.play('thrust', 'guard');
           return a.wait(owl.lasts('thrust') * 0.4);
         }).then(function() {
@@ -211,6 +217,10 @@ var XmasBattles = (function() {
           }
           trixie.play('hurt', 'guard');
           return steps(520).then(function() { return a.wait(1100); });
+        }).then(function() {
+          // Mr Owl's riposte stays up until it can have been read, in both languages, before Trixie answers back
+          var left = said + reading - Date.now();
+          return left > 0 ? a.wait(left) : null;
         });
       }
 
@@ -228,7 +238,7 @@ var XmasBattles = (function() {
         }).then(function() {
           a.say(trixie, DUEL.back, 0);
           trixie.play('cheer');
-          return a.wait(1300);
+          return a.wait(readingMs(DUEL.back.en, DUEL.back.pl));
         }).then(function() { trixie.play('guard'); });
       }
 

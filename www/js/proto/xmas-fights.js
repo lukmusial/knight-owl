@@ -18,7 +18,8 @@ var XmasFights = (function() {
     THROWS: 5,
     HEARTS: 3,
     ELVES: 3,
-    TOUCHES: 3
+    TOUCHES: 3,
+    READ: { base: 1500, perChar: 35, max: 5500 }   // ms a line of the duel stays up: long enough for a child to read it in both languages
   };
   // where an elf can look over the wall, in the units of the painted scene (1280 x 720): x, the top of the
   // wall there, and how tall the elf is drawn
@@ -90,6 +91,12 @@ var XmasFights = (function() {
     return f.left.pop() || null;
   }
 
+  /** How long a line in both languages wants to stay on the screen */
+  function readingMs(en, pl) {
+    var R = CFG.READ;
+    return Math.min(R.max, R.base + R.perChar * ((en || '').length + (pl || '').length));
+  }
+
   /** @returns {Object} { hit, lost: how many steps were lost again } */
   function touch(f, right) {
     if (f.over) return null;
@@ -108,7 +115,7 @@ var XmasFights = (function() {
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k - rise * 4 * k * (1 - k) };
   }
 
-  return { CFG: CFG, SPOTS: SPOTS, snowballs: snowballs, throwAt: throwAt, duel: duel, nextTaunt: nextTaunt, touch: touch, flight: flight };
+  return { CFG: CFG, SPOTS: SPOTS, snowballs: snowballs, throwAt: throwAt, duel: duel, nextTaunt: nextTaunt, readingMs: readingMs, touch: touch, flight: flight };
 })();
 
 // Export for testing
