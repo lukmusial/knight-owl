@@ -164,8 +164,16 @@ const context = {
   __dirname
 };
 
-// Make context properties available as globals
-vm.createContext(context);
+// Make context properties available as globals. This runs the scripts in node's
+// own global scope: in a vm context every look at a global goes through an
+// interceptor, which made generating a village eight times slower. What node
+// shares with a browser is hidden, so code under test still finds neither.
+['fetch', 'navigator', 'performance'].forEach((name) => {
+  Object.defineProperty(globalThis, name, { value: undefined, writable: true, configurable: true });
+});
+Object.keys(context).forEach((name) => {
+  Object.defineProperty(globalThis, name, { value: context[name], writable: true, configurable: true });
+});
 
 // Helper to load a JS file into context
 function loadScript(filePath) {
@@ -173,7 +181,7 @@ function loadScript(filePath) {
   const code = fs.readFileSync(fullPath, 'utf8');
 
   try {
-    vm.runInContext(code, context, { filename: filePath });
+    vm.runInThisContext(code, { filename: filePath });
   } catch (e) {
     console.error(`${colors.red}Error loading ${filePath}:${colors.reset}`, e.message);
     process.exit(1);
@@ -191,6 +199,8 @@ loadScript('www/js/data/matching.js');
 loadScript('www/js/data/pronoun-matching.js');
 loadScript('www/js/data/sentences.js');
 loadScript('www/js/data/monsters.js');
+loadScript('www/js/data/vocabulary-xmas.js');
+loadScript('www/js/data/village.js');
 
 // Maze generator library
 loadScript('www/js/lib/maze.js');
@@ -237,12 +247,23 @@ loadScript('www/js/proto/fp-quality.js');
 loadScript('www/js/proto/fp-owl.js');
 loadScript('www/js/proto/fp-monsters.js');
 loadScript('www/js/proto/iso-model.js');
+loadScript('www/js/proto/grid-kit.js');
+loadScript('www/js/proto/xmas-model.js');
+loadScript('www/js/proto/xmas-quest.js');
+loadScript('www/js/proto/xmas-textures.js');
+loadScript('www/js/proto/xmas-main.js');
+loadScript('www/js/proto/xmas-sleigh.js');
+loadScript('www/js/proto/xmas-fights.js');
+loadScript('www/js/proto/xmas-minimap.js');
 loadScript('www/js/proto/cem-model.js');
 loadScript('www/js/proto/cem-storm.js');
 loadScript('www/js/proto/cem-monsters.js');
 loadScript('www/js/proto/cem-minimap.js');
 loadScript('www/js/proto/cem-reveal.js');
 loadScript('www/js/proto/cem-rain.js');
+loadScript('www/js/proto/xmas-snow.js');
+loadScript('www/js/proto/xmas-wildlife.js');
+loadScript('www/js/proto/start-page.js');
 loadScript('www/js/modules/monster-stage.js');
 
 console.log(`${colors.green}Modules loaded successfully${colors.reset}`);
@@ -276,6 +297,17 @@ loadScript('tests/fp-owl.test.js');
 loadScript('tests/fp-monsters.test.js');
 loadScript('tests/iso-model.test.js');
 loadScript('tests/cem-model.test.js');
+loadScript('tests/grid-kit.test.js');
+loadScript('tests/xmas-model.test.js');
+loadScript('tests/xmas-textures.test.js');
+loadScript('tests/xmas-main.test.js');
+loadScript('tests/xmas-snow.test.js');
+loadScript('tests/xmas-wildlife.test.js');
+loadScript('tests/xmas-quest.test.js');
+loadScript('tests/xmas-sleigh.test.js');
+loadScript('tests/xmas-fights.test.js');
+loadScript('tests/xmas-minimap.test.js');
+loadScript('tests/start-page.test.js');
 loadScript('tests/cem-storm.test.js');
 loadScript('tests/cem-monsters.test.js');
 loadScript('tests/cem-minimap.test.js');

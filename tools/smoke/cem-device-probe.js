@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Probe the cemetery running in the app's WebView on an Android phone over
- * the DevTools protocol, and print the state of its rain and storm.
+ * Probe the cemetery or Santa's village running in the app's WebView on an
+ * Android phone over the DevTools protocol, and print the state of the
+ * cemetery's rain and storm, or the village's frame rate, ground chunks,
+ * texture memory and the sleigh.
  *
  *   adb forward tcp:9223 localabstract:webview_devtools_remote_<pid>
  *   node tools/smoke/cem-device-probe.js [--url http://localhost:9223] [--goto <page url>] [--seconds 30] [--eval "<js>"]
  *
  * With --goto the page is navigated first (for example to the cemetery with
- * `?level=cemetery&perf=1`). Then, every second for --seconds, prints the
+ * `?level=cemetery&perf=1`, or the village with `?level=christmas&perf=1`). Then, every second for --seconds, prints the
  * scene's rain and storm stats so a shower or a strike can be watched for.
  * With --eval, evaluates that expression once and prints its result.
  */
@@ -26,7 +28,7 @@ async function main() {
   const pages = await browser.pages();
   const page = pages[0];
   page.on('pageerror', e => console.log('  pageerror: ' + e));
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' || /Cem|Rain|Storm|SFX|Lifecycle/.test(m.text())) console.log('  console.' + m.type() + ': ' + m.text().slice(0, 300)); });
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' || /Cem|Xmas|Rain|Storm|SFX|Lifecycle/.test(m.text())) console.log('  console.' + m.type() + ': ' + m.text().slice(0, 300)); });
   console.log('page: ' + page.url());
   if (GOTO) {
     await page.goto(GOTO, { waitUntil: 'load' });
@@ -40,6 +42,20 @@ async function main() {
     const end = Date.now() + SECONDS * 1000;
     while (Date.now() < end) {
       const r = await page.evaluate(() => {
+        if (typeof ProtoXmas !== 'undefined' && ProtoXmas.getScene()) {
+          const S = ProtoXmas.getScene(), L = ProtoXmas.getLevel();
+          const overlay = S.children.list.find(o => o.type === 'Text' && o.depth === 1e7);
+          let texMB = 0;
+          const tl = S.sys.game.textures.list;
+          for (const key in tl) { const t = tl[key]; if (!t.source) continue; for (const src of t.source) texMB += (src.width || 0) * (src.height || 0) * 4; }
+          return {
+            vis: document.visibilityState, fps: Math.round(S.game.loop.actualFps),
+            overlay: overlay ? overlay.text.split('\n').slice(0, 4).join(' | ') : null,
+            world: S.world.stats(), textureMB: Math.round(texMB / 1048576),
+            sleigh: L.sleigh ? { riding: !!L.sleigh.riding, speed: Number((L.sleigh.speed || 0).toFixed(1)) } : null,
+            busy: ProtoXmas.isBusy(), paused: !!L.paused, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches
+          };
+        }
         if (typeof ProtoCem === 'undefined' || !ProtoCem.getScene()) return { noScene: true, href: location.href, vis: document.visibilityState };
         const S = ProtoCem.getScene();
         return {

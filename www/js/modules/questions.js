@@ -70,12 +70,12 @@ const Questions = (function() {
    * @param {string} category - 'vocabulary', 'grammar', or null for any
    * @param {boolean} allowRepeats - Whether to allow previously used questions
    * @param {Object} opts - { exclude: categories never to ask, exact: only
-   *   the given difficulty (no +/- 1) }
+   *   the given difficulty (no +/- 1), tag: only questions carrying this tag }
    * @returns {Object|null} A question object or null if none available
    */
   function getQuestion(difficulty, category = null, allowRepeats = false, opts = {}) {
     const exclude = opts.exclude || [];
-    const allowed = q => exclude.indexOf(q.category) === -1;
+    const allowed = q => exclude.indexOf(q.category) === -1 && (!opts.tag || q.tag === opts.tag);
     let available = questions.filter(q => {
       // Match difficulty (allow +/- 1 for flexibility unless exact)
       const diffMatch = opts.exact ? q.difficulty === difficulty : Math.abs(q.difficulty - difficulty) <= 1;

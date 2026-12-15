@@ -1,14 +1,14 @@
 # Mr Owl's Dungeon Adventure
 
-A Polish language learning game for kids, disguised as an adventure. Mr Owl the Knight walks a haunted Halloween cemetery or a dragon's dungeon, and every monster he meets is beaten with Polish: vocabulary and grammar questions, word-matching boards and sentences built from word tiles.
+A Polish language learning game for kids, disguised as an adventure. Mr Owl the Knight walks a haunted Halloween cemetery or a dragon's dungeon, and every monster he meets is beaten with Polish: vocabulary and grammar questions, word-matching boards and sentences built from word tiles. At Christmas he visits Santa's village instead, where nobody is fought: he helps the villagers with his Polish.
 
-Runs in the browser, on Android and on iOS (Capacitor). Three views share the same game, questions and saves: **Isometric** (the main one, with two levels), **3D** and **Classic**.
+Runs in the browser, on Android and on iOS (Capacitor). Three views share the same game, questions and saves: **Isometric** (the main one, with three levels), **3D** and **Classic**.
 
 <p align="center">
   <img src="docs/screenshots/cem-hero.png" alt="The Halloween cemetery at night in the rain: Mr Owl among the graves and lanterns, a lit crypt with the clown guardian, a pumpkin man, full puddles and a lightning strike" width="820">
 </p>
 
-**Play the Halloween Cemetery in your browser: https://lukmusial.github.io/knight-owl/** (works on phones too; see [Play Online](#play-online)).
+**Play the Halloween Cemetery in your browser: https://lukmusial.github.io/knight-owl/**, and **Santa's Christmas Village: https://lukmusial.github.io/knight-owl/christmas/** (both work on phones too; see [Play Online](#play-online)).
 
 ## Halloween Cemetery (isometric view)
 
@@ -34,6 +34,33 @@ The featured level. A moonlit graveyard inside a picket fence is generated from 
 </p>
 
 Videos: [the whole level, gate to Grim Reaper](docs/videos/cemetery-playthrough.mp4) and [the weather in one take](docs/videos/cemetery-weather.mp4) (the night reveal, the storm announcing the rain, puddles filling, lightning over the wet ground); also [the rain](docs/videos/cemetery-rain.mp4), [the storm](docs/videos/cemetery-storm.mp4) and [the night reveal](docs/videos/cemetery-reveal.mp4) alone, and [a phone recording](docs/videos/phone-iso-play.mp4).
+
+## Santa's Christmas Village (isometric view)
+
+Naughty Trixie and her elves have hidden the presents all over Santa's village, and his huskies have run off. Mr Owl, a plush owl in a Santa hat for this level, finds the presents, helps the villagers and brings everything back to Santa. Nobody attacks: every encounter is somebody asking for help.
+
+<p align="center">
+  <img src="docs/screenshots/xmas-hero.png" alt="Mr Owl on the dog sleigh pulled by five huskies along a snowy village road at dusk, log cabins and lamp posts around" width="820">
+</p>
+
+- **The village.** A blue dusk over a 104x92 tile map generated from a seed: the Christmas tree square near the middle, cottages, Santa's house, the reindeer stable, the elves' snow fort, the polar bears' camp and an icy lake dealt to different sides each game, wide roads with long bends for sledding (a ring round the village and spokes to the square), and a snowy forest all round. Ground Mr Owl has not been near fades into a pale snow haze.
+- **Helping.** Penguin tourists, polar bears, reindeer, elves and the others each have a request. A card asks; **Help** opens a quiz, a matching board or a sentence to build, and a right answer earns a present or a husky. A wrong one only means a short wait before they ask again.
+- **Presents and huskies.** 20 presents, some hidden near the roads (walk over one to pick it up), some given as thanks; 15 are needed. Five huskies: one is stuck on the icy lake tugging a present out of the ice (each right answer pulls it a notch, a wrong one lets it slip back), one is lost in the forest at the end of a trail of paw prints, one is won in the snowball fight, and the bears and the reindeer stable give one each.
+- **The sleigh.** With the first husky a sleigh waits in the square. Mr Owl gets on and off with a button and steers the lead dog; the team follows its line, runs faster with every husky and faster still on the roads, and never goes on the ice or between close trees.
+- **Snow and ice.** Mr Owl, the sleigh and the dogs leave tracks, and every so often snow falls and fills them in. On the lake he skates: long glides and soft bumps off the banks.
+- **Forest animals.** Foxes, squirrels, robins, crows and jays live near the roads, each with its own prints in the snow. Come too close and they go: a fox stops, looks and runs, a squirrel dives under a spruce, birds fly up to the treetops.
+- **The snowball fight.** The elves at the fort take on Mr Owl: each question's answer decides whether his snowball hits; five snowballs and three hearts, a heart left after the fifth wins.
+- **The duel.** With all five huskies and 15 presents Santa's door opens, and Trixie jumps out with a candy cane. Three right answers in a row drive her back along the icy log; a wrong one sends both back to the middle. Then Santa thanks Mr Owl and the level ends.
+
+<p align="center">
+  <img src="docs/screenshots/xmas-01-request.png" alt="Request card: Pola the Penguin asks Mr Owl to help write captions for her photos, with Help and Not now buttons" width="160">
+  <img src="docs/screenshots/xmas-02-lake.png" alt="Mr Owl skating on the frozen lake towards a husky tugging a present out of the ice" width="160">
+  <img src="docs/screenshots/xmas-03-snowball.png" alt="Snowball fight at the elves' ice fort: hearts and snowballs at the top, the question and four answers in a bar below" width="160">
+  <img src="docs/screenshots/xmas-04-duel.png" alt="Candy-cane duel with Trixie on the steps of Santa's house, three streak marks at the top, the question below" width="160">
+  <img src="docs/screenshots/xmas-05-victory.png" alt="Victory screen: Santa, the polar bear, the reindeer and the huskies in Santa's house, and the presents found" width="160">
+</p>
+
+The level is the third card of the isometric page's level picker, and has its own start page on the web. Its art (Kenney's Holiday Kit, Quaternius's husky and fox, the villagers and fight screens generated for the game, the forest animals from the sibling game *Chislehurst Bears*) and how each piece was chosen are recorded in [docs/christmas-assets.md](docs/christmas-assets.md).
 
 ## Encounters
 
@@ -84,19 +111,19 @@ Sound effects are synthesized with Web Audio (plus Kenney's CC0 footsteps and cl
 
 ## Play Online
 
-The Halloween Cemetery is published on GitHub Pages as a game of its own, the isometric view and the cemetery only: **https://lukmusial.github.io/knight-owl/**. It opens on a start page where you type your name and start a new adventure or continue one; progress is saved in the browser as you play. **Add to Home Screen** on the start page installs it as an app (on iPhone and iPad the button explains the Share menu), and after the first visit has saved the game (the start page says when) it plays offline.
+Two levels are published on GitHub Pages as games of their own, each the isometric view and one level only: the Halloween Cemetery at **https://lukmusial.github.io/knight-owl/** and Santa's Christmas Village at **https://lukmusial.github.io/knight-owl/christmas/**. Each opens on a start page where you type your name and start a new adventure or continue one, and the two start pages link to each other; progress is saved in the browser as you play. **Add to Home Screen** on a start page installs that level as an app (on iPhone and iPad the button explains the Share menu), and after the first visit has saved the game (the start page says when) it plays offline.
 
 <p align="center">
   <img src="docs/screenshots/halloween-start.png" alt="The Halloween Cemetery start page: title, a view of the cemetery, name field, New and Continue buttons" width="600">
 </p>
 
-The site is built from `www/` by `tools/pages/build.js` and deployed by `.github/workflows/pages.yml` on every push to `main` that touches `www/` (the repository's Pages source is set to *GitHub Actions*). The build leaves out what only the 3D and classic views use (36 MB instead of 62 MB), serves `www/halloween.html` as the start page and locks the isometric page to the cemetery, so neither the level picker nor the dungeon can be reached. It also makes the site an installable web app: a manifest, icons (`tools/pages/icons/`) and a service worker (`tools/pages/sw.js`) that saves every file of the site on the first visit, listed with content hashes so a new deploy downloads only what changed.
+The site is built from `www/` by `tools/pages/build.js` and deployed by `.github/workflows/pages.yml` on every push to `main` that touches `www/` (the repository's Pages source is set to *GitHub Actions*). Each level's site leaves out what only the 3D and classic views and the other level use (36 MB for the cemetery, 11 MB for the village), serves its own start page (`www/halloween.html`, `www/christmas.html`) and locks the isometric page to its level, so neither the level picker nor the dungeon can be reached. Each is also an installable web app: a manifest, icons (`tools/pages/icons/`, `tools/pages/icons-christmas/`) and a service worker (`tools/pages/sw.js`) that saves every file of its site on the first visit, listed with content hashes so a new deploy downloads only what changed. The two workers keep separate caches, and the cemetery's leaves the village's folder to the village's own.
 
 ```bash
 npm run pages:build   # writes dist/pages/
 npm run pages:serve   # builds and serves it on http://localhost:8090
-npm run test:pages    # builds it, plays the level through in headless Chrome (failing on any missing file),
-                      # then checks it installs, saves itself and plays with the network off
+npm run test:pages    # builds it, plays both levels through in headless Chrome (failing on any missing file),
+                      # then checks each installs, saves itself and plays with the network off
 ```
 
 ## Getting Started
@@ -132,12 +159,15 @@ npm run ios:run
 npm test
 ```
 
-500+ unit tests in node: cemetery and dungeon generation, the night reveal, rain and storm schedules, combat, question, matching and sentence logic, save/load and more. Headless Chrome checks (they need Google Chrome; `puppeteer-core`) play the real pages:
+600+ unit tests in node: cemetery, village and dungeon generation, the night reveal, rain and storm schedules, snow and tracks, the sleigh, the village fights and animals, combat, question, matching and sentence logic, save/load and more. Headless Chrome checks (they need Google Chrome; `puppeteer-core`) play the real pages:
 
 | Command | What it checks |
 |---------|----------------|
 | `npm run test:cem` | Plays the whole cemetery: walking, losing, a guardian, the key, the Reaper, victory, continuing a save |
-| `npm run test:pages` | The same on the GitHub Pages build, plus the start page and the cemetery lock |
+| `npm run test:pages` | The same on the GitHub Pages build, plus the start pages, the level locks, the village's helping and both sites offline |
+| `npm run test:xmas:help` / `:fights` / `:sleigh` | Santa's village: the letter, helping with each kind of challenge, presents, the lake husky, the locked door; the snowball fight, the duel and Santa; driving the sleigh |
+| `npm run test:xmas:snow` / `:zoom` / `:animals` | Tracks and snowfall, skating; pinch zoom in the village and on the big map; each forest animal is seen and goes when Mr Owl comes close |
+| `npm run test:xmas:perf` | The village's boot step by step, and the cost of each part of a frame on a walk and a sleigh ride |
 | `npm run test:cem:perf` | Frame time, draw calls, texture memory and the ground chunk pool on a long walk |
 | `npm run test:cem:reveal` / `:defeat` / `:rain` / `:storm` | Nothing pops out of the dark; beaten monsters never reappear; puddles, mirrors and splashes; lightning cost and pausing |
 | `npm run test:card` / `test:sentence` | Encounter card rooms and animations; the sentence builder with mouse and touch |
@@ -161,6 +191,10 @@ npm test
 | [Isometric Miniature Dungeon](https://kenney.nl/assets/isometric-miniature-dungeon) | Kenney, CC0 | Floors, walls, archways, chests and props of the isometric dungeon (`www/assets/proto/iso/kenney/`) |
 | [RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney, CC0 | Footsteps, clicks, doors, coins and hits in the isometric view (`www/assets/audio/kenney/`) |
 | [RPG GUI construction kit v1.0](https://opengameart.org/content/rpg-gui-construction-kit-v10) | Lamoot, CC-BY 3.0 | Wooden panels, frames, bars and buttons of the HUD and cards (`www/assets/proto/ui/rpggui/`; credited on the launch screens) |
+| [Holiday Kit 2.0](https://kenney.nl/assets/holiday-kit) | Kenney, CC0 | Cabins, spruces, lanterns, presents, snowmen and fort of Santa's village (`www/assets/proto/iso/christmas/`) |
+| [Fox](https://poly.pizza/m/Bc97C66HKi) and [husky](https://poly.pizza/m/wcWiuEqwzq) | Quaternius, CC0 | The fox of the snowy forest and Mr Owl's sled dogs |
+| [SQUIRREL](https://poly.pizza/m/1-x1WzixbjR) | Danni Bittman, CC-BY 3.0 | The squirrels, rigged and animated for the game (credited on the launch screen) |
+| [Animated Bird, Pigeon](https://sketchfab.com/3d-models/797d27b68af3453e865149435df6aa30) | dudecon, CC-BY 4.0 | Robin, crow and jay, reshaped and recoloured (credited on the launch screen) |
 | Textures from [3dtextures.me](https://3dtextures.me) | CC0 | Stone, brick, flagstone, wood and lava in the 3D view (`www/assets/proto/fp/`) |
 
 Licence texts ship next to the files. The start-screen theme's provenance is in `www/assets/music/README.md`.

@@ -3,8 +3,9 @@
  * Phaser 3 scenes for the Halloween cemetery level of the isometric
  * prototype: BootScene (procedural art, kit sprites, cutouts) and
  * CemeteryScene (night ground, picket fence, graves, tombs, lantern light and
- * shadows, wandering monsters with procedural motion, walking owl, camera,
- * input). Game logic lives in cem-main.js; the scene renders and reports taps.
+ * shadows, wandering monsters with procedural motion). Walking, camera, input
+ * and the ground's reveal come from OutdoorScene. Game logic lives in
+ * cem-main.js; the scene renders and reports taps.
  */
 
 var CemScenes = (function() {
@@ -18,24 +19,19 @@ var CemScenes = (function() {
   var FLAME_SCALE = 0.32;
   var FLAME_LIFT = 7;
   var MONSTER_REVEAL_RATE = 2.5;   // a monster's alpha moves toward its reveal at most this much per second
-  var GROUND_SPRITE_DEPTH = -250000;   // ground drawn as tile sprites while it is still coming up, under the tomb spills
-  var GROUND_SPRITE_GAP = 0.03;        // a tile sprite bridges the ground only when its peak is this far past the chunk's bake
   var FOG_ENABLED = false;     // the moving night is off for now; the remembered-tile tint still applies
   // what the light in a tomb doorway means: waiting, taken, sealed
   var DOOR_LIGHT = { gold: 0xffd08a, blue: 0x7fd8ff, red: 0xff5a46 };
   // how strongly a doorway burns: the light is additive, so these go close to 1
   var DOOR_ALPHA = { waiting: 0.95, taken: 0.75, large: 0.9 };
-  var REDUCED_MOTION = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false;
+  var REDUCED_MOTION = OutdoorScene.REDUCED_MOTION;
 
   var TILE_W = 128, TILE_H = 64;
-  var LAYERS = { floor: 0, wall: 1, token: 2, fx: 3 };
+  var LAYERS = OutdoorScene.LAYERS;
   var SPRITE_DIR = 'assets/proto/monsters/';
   // what the cemetery takes from the dungeon's procedural set (a prefix ending in '_' takes every frame)
   var SHARED_TEXTURES = ['flame_', 'light_pool', 'cast_shadow', 'highlight_ring', 'reach_ring', 'glow_warm', 'glow_cyan', 'glow_purple'];
   var OWL_H = 104;
-  var OWL3D_H = 118;
   // monster heights live in CemMonsters (MAP_H, MAP_SCALE, BOSS_H): the sheet
   // shrink tool and the tests read them there; the Reaper's BOSS_H is OWL3D_H * 2
 
@@ -51,7 +47,7 @@ var CemScenes = (function() {
   }
   var FLOOR_BAND = -300000;
   var POOL_BAND = -200000;     // the ground light of a lightning strike; the lantern pools that shared it are baked into the chunks now
-  var SHADOW_BAND = -100000;
+  var SHADOW_BAND = OutdoorScene.SHADOW_BAND;
   // the halo round a lantern's lamp, baked into the ground chunks
   var LANTERN_GLOW_ALPHA = 0.82;
   var LANTERN_GLOW_SCALE = 0.88;
@@ -60,7 +56,6 @@ var CemScenes = (function() {
   var DARK = { r: 0x9e, g: 0xaa, b: 0xd4 };   // night sky light, no lantern
   var LIT = { r: 0xff, g: 0xe6, b: 0xc4 };    // next to a lantern
   var CASTERS = {
-    owl: { h: 0.9, r: 0.22 },
     monster: { h: 0.9, r: 0.32 },
     boss: { h: 1.5, r: 0.5 },
     grave: { h: 0.55, r: 0.22 },
@@ -80,10 +75,6 @@ var CemScenes = (function() {
 
   function levelOf(scene) {
     return scene.registry.get('cemLevel');
-  }
-
-  function callbacks(scene) {
-    return scene.registry.get('cemCallbacks') || {};
   }
 
   /** Deterministic 0..1 for a tile; CemRain owns it so the puddles agree with the scene */
@@ -248,10 +239,10 @@ var CemScenes = (function() {
   // CemeteryScene
   // ---------------------------------------------------------------------------
   var CemeteryScene = new Phaser.Class({
-    Extends: Phaser.Scene,
+    Extends: OutdoorScene.Scene,
 
     initialize: function CemeteryScene() {
-      Phaser.Scene.call(this, { key: 'Cemetery' });
+      OutdoorScene.Scene.call(this, 'Cemetery', { callbacks: 'cemCallbacks', ground: 'cem_ground', owl: 'owl3d' });
     },
 
     create: function() {
@@ -314,30 +305,38 @@ var CemScenes = (function() {
       this.perf = (typeof CemPerf !== 'undefined') ? CemPerf.attach(this) : null;
       // the rain clock (rainT0) is started by the first update() frame, not
       // here: the scene Clock still reads 0 in create()
-      var cb = callbacks(this);
+      var cb = this.callbacks();
       if (cb.onReady) cb.onReady(this);
     },
 
+    // --- What the shared scene asks of this level ------------------------------
+
+    groundFrame: function(t) {
+      if (t.tombId && t.kind !== 'tomb_door') return 'path_2';
+      var lane = t.kind === 'path' || t.kind === 'tomb_door' || t.kind === 'gate';
+      return lane ? 'path_' + (t.variant % 3) : 'grass_' + (t.variant % 4);
+    },
+
+    groundTint: function(idx) {
+      return lerpTint(this.level.lightMap[idx]);
+    },
+
+    onStep: function(o) {
+      if (!this.splashStep(o)) fx('step', { volume: 0.5 });
+    },
+
+    afterReveal: function() {
+      for (var id in this.tombObjs) {
+        if (this.tombObjs.hasOwnProperty(id)) this.applyTomb(this.tombObjs[id]);
+      }
+    },
+
+    onResize: function(w, h) {
+      this.layoutAtmosphere(w, h);
+      this.layoutRain();
+    },
+
     // --- Build -----------------------------------------------------------------
-
-    idx: function(gx, gy) {
-      return gy * this.level.W + gx;
-    },
-
-    /** Position a prop by its floor anchor on a footprint centre */
-    placeSprite: function(entry, gx, gy, opts) {
-      opts = opts || {};
-      var fw = entry.footprint ? entry.footprint.w : 1, fh = entry.footprint ? entry.footprint.h : 1;
-      var p = IsoModel.gridToIso(gx + (fw - 1) / 2, gy + (fh - 1) / 2);
-      var img = this.add.image(p.x + (opts.dx || 0), p.y + (opts.dy || 0), entry.key)
-        .setOrigin(entry.anchor.x, entry.anchor.y);
-      var depthTile = { gx: gx + fw - 1, gy: gy + fh - 1 };
-      img.setDepth((opts.band || 0) + IsoModel.depthKey(depthTile.gx, depthTile.gy, opts.layer !== undefined ? opts.layer : LAYERS.token) + (opts.dz || 0));
-      if (opts.scale) img.setScale(opts.scale);
-      if (opts.flip) img.setFlipX(true);
-      if (opts.alpha !== undefined) img.setAlpha(opts.alpha);
-      return img;
-    },
 
     /**
      * Paint one 8x8-tile chunk: the ground Mr Owl has seen, tinted by the
@@ -357,10 +356,9 @@ var CemScenes = (function() {
         baked[idx] = ga;
         if (ga <= 0) continue;
         t = L.tiles[idx];
-        var frame = (t.kind === 'path' || t.kind === 'tomb_door' || t.kind === 'gate') ? 'path_' + (t.variant % 3) : 'grass_' + (t.variant % 4);
-        if (t.tombId && t.kind !== 'tomb_door') frame = 'path_2';
+        var frame = this.groundFrame(t);
         var p = IsoModel.gridToIso(t.gx, t.gy);
-        rt.batchDrawFrame('cem_ground', frame, p.x - rect.left - TILE_W / 2, p.y - rect.top - TILE_H / 2, ga, lerpTint(L.lightMap[idx]));
+        rt.batchDrawFrame('cem_ground', frame, p.x - rect.left - TILE_W / 2, p.y - rect.top - TILE_H / 2, ga, this.groundTint(idx));
       }
       // shadows and light pools of everything standing in or near this
       // chunk, stamped in the same batch: one pass per bake, however many
@@ -698,16 +696,6 @@ var CemScenes = (function() {
         this.tileLights[i].push(glow, flame);
         this.world.addProp(flame, t.gx, t.gy, { light: true });
       }
-    },
-
-    placeShadow: function(img, gx, gy, sh, offY) {
-      var p = IsoModel.gridToIso(gx, gy);
-      p.y += offY || 0;
-      img.setPosition(p.x, p.y).setRotation(sh.angle)
-        .setScale(sh.length / 100, sh.width / 26)
-        .setAlpha(Math.min(1, sh.alpha / 0.6))
-        .setDepth(SHADOW_BAND + (gx + gy) * 4 + 0.1);
-      return img;
     },
 
     /** Prop and tomb shadows are baked into the ground chunks (see bakeChunk) */
@@ -1575,153 +1563,6 @@ var CemScenes = (function() {
 
     // --- Owl ---------------------------------------------------------------------
 
-    createPlayer: function() {
-      this.highlight = this.add.image(0, 0, 'highlight_ring').setDepth(0).setVisible(false);
-      this.tapRing = this.add.image(0, 0, 'reach_ring').setDepth(0).setVisible(false);
-      var owlSheet = this.textures.exists('owl3d') ? (this.textures.get('owl3d').customData.meta || {}) : null;
-      this.owlFacings = (owlSheet && owlSheet.facings) || ['front', 'back'];
-      this.owl3d = !!owlSheet && this.anims.exists('owl3d_walk_' + this.owlFacings[0]);
-      this.owlFacing = this.owlFacings[0];
-      if (this.owl3d) {
-        var meta = owlSheet;
-        var pivot = meta.pivot || { x: 0.52, y: 0.91 };
-        this.owlScale = OWL3D_H / (meta.figureHeight || 160);
-        this.player = this.add.sprite(0, 0, 'owl3d', this.owlFacing + '_idle_0').setOrigin(pivot.x, pivot.y).setScale(this.owlScale).setVisible(false);
-        this.playerHasWalk = true;
-      } else {
-        var hasFrames = this.textures.exists('owl') && this.textures.get('owl').has('idle');
-        this.player = this.add.sprite(0, 0, 'owl', hasFrames ? 'idle' : undefined).setOrigin(0.5, 0.96).setVisible(false);
-        this.playerHasWalk = hasFrames && this.anims.exists('owl_walk');
-      }
-      this.playerBob = null;
-      this.owlShadows = [0, 1].map(function() {
-        return this.add.image(0, 0, 'cast_shadow').setOrigin(0.12, 0.5).setVisible(false);
-      }, this);
-      this.owlTint = null;
-      this.owlContact = this.add.image(0, 0, 'glow_warm').setTint(0x000000).setScale(0.42, 0.2).setAlpha(0.55).setVisible(false);
-      // Mr Owl carries his own light: a warm pool that travels with him, so the
-      // ground he walks on is lit and not merely uncovered
-      this.owlPool = this.add.image(0, 0, 'light_pool').setBlendMode(Phaser.BlendModes.ADD)
-        .setAlpha(0.42).setScale(1.5).setTint(0xffd9a0).setDepth(-99000).setVisible(false);
-      this.owlLamp = this.add.image(0, 0, 'glow_warm').setBlendMode(Phaser.BlendModes.ADD)
-        .setAlpha(0.35).setScale(0.8).setTint(0xffe2b0).setDepth(-98999).setVisible(false);
-      this.world.floorGlowLayer.add([this.owlPool, this.owlLamp]);
-      if (!REDUCED_MOTION) {
-        this.tweens.add({ targets: this.owlPool, alpha: 0.5, scale: 1.62, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      }
-      if (!REDUCED_MOTION) {
-        this.tweens.add({ targets: this.highlight, scaleX: 1.08, scaleY: 1.08, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.startIdle();
-      }
-    },
-
-    startIdle: function() {
-      if (this.owl3d) {
-        if (!REDUCED_MOTION) this.player.play('owl3d_idle_' + this.owlFacing, true);
-        return;
-      }
-      if (REDUCED_MOTION || this.playerBob) return;
-      this.playerBob = this.tweens.add({ targets: this.player, scaleY: 1.03, scaleX: 0.985, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    },
-
-    stopIdle: function() {
-      if (this.playerBob) { this.playerBob.stop(); this.playerBob = null; }
-      if (!this.owl3d) this.player.setScale(1, 1);
-    },
-
-    /**
-     * Point Mr Owl along a grid direction. Eight screen directions come out
-     * of the five rendered facings, three of them mirrored.
-     */
-    faceOwl: function(gx, gy) {
-      var f = CemMonsters.facingFor(gx, gy, this.owlFacings);
-      this.owlFacing = f.facing;
-      this.player.setFlipX(f.flip);
-    },
-
-    updatePlayerDepth: function() {
-      var feetY = this.player.y - 12;
-      this.player.setDepth((feetY / (TILE_H / 2)) * 4 + LAYERS.token + 1);
-      if (this.world) {
-        var o = CemModel.owlPos(this.level);
-        this.world.placeDynamic(this.player, o.gx, o.gy);
-        this.world.placeDynamic(this.owlContact, o.gx, o.gy);
-        for (var i = 0; i < this.owlShadows.length; i++) this.world.placeDynamic(this.owlShadows[i], o.gx, o.gy);
-      }
-    },
-
-    /** Snap the owl sprite onto a tile (respawn, teleport, boot) */
-    placeOwl: function(g, instant) {
-      var p = IsoModel.gridToIso(g.gx, g.gy);
-      this.player.setPosition(p.x, p.y + 12).setVisible(true);
-      this.updatePlayerDepth();
-      this.highlight.setVisible(false);
-      this.focusOn(p.x, p.y, instant);
-    },
-
-    /**
-     * Put the sprite where the model says Mr Owl is, every frame. Walking
-     * animation and facing come from his velocity.
-     */
-    syncOwl: function(vx, vy) {
-      var o = CemModel.owlPos(this.level);
-      var p = IsoModel.gridToIso(o.x, o.y);
-      this.player.setPosition(p.x, p.y + 12);
-      this.updatePlayerDepth();
-      var moving = (vx * vx + vy * vy) > 0.0025;
-      if (moving) {
-        this.faceOwl(vx, vy);
-        if (this.owl3d) this.player.play('owl3d_walk_' + this.owlFacing, true);
-        else if (this.playerHasWalk && !this.walking) this.player.play('owl_walk');
-        if (!this.walking) { this.stopIdle(); this.walking = true; }
-        this.stepAt = this.stepAt || 0;
-        if (this.time.now > this.stepAt) {
-          if (!this.splashStep(o)) fx('step', { volume: 0.5 });
-          this.stepAt = this.time.now + 330;
-        }
-      } else if (this.walking) {
-        this.walking = false;
-        if (!this.owl3d && this.playerHasWalk) { this.player.stop(); this.player.setFrame('idle'); }
-        this.startIdle();
-      }
-    },
-
-    /**
-     * Mr Owl's shadows from the two nearest lanterns and his brightness
-     */
-    updateOwlLighting: function() {
-      if (!this.player || !this.owlShadows) return;
-      var shadows = this.owlShadows;
-      if (!this.player.visible) {
-        shadows.forEach(function(sh) { sh.setVisible(false); });
-        this.owlContact.setVisible(false);
-        if (this.owlPool) this.owlPool.setVisible(false);
-        if (this.owlLamp) this.owlLamp.setVisible(false);
-        return;
-      }
-      var feet = IsoModel.isoToGridExact(this.player.x, this.player.y - 12);
-      var L = this.level;
-      var lights = L.lights;
-      // the two nearest lanterns come from the cached map, no per-frame scan
-      var tileIdx = CemModel.index(L, Math.max(0, Math.min(L.W - 1, Math.round(feet.gx))), Math.max(0, Math.min(L.H - 1, Math.round(feet.gy))));
-      var nearIdx = (L.nearLights && L.nearLights[tileIdx]) || [];
-      var near = [];
-      for (var ni = 0; ni < nearIdx.length && ni < shadows.length; ni++) near.push({ t: lights[nearIdx[ni]] });
-      for (var i = 0; i < shadows.length; i++) {
-        var sh = near[i] ? IsoModel.castShadow({ gx: feet.gx, gy: feet.gy, height: CASTERS.owl.h, radius: CASTERS.owl.r }, near[i].t) : null;
-        if (!sh) { shadows[i].setVisible(false); continue; }
-        this.placeShadow(shadows[i], feet.gx, feet.gy, sh, 12).setVisible(true);
-      }
-      var fp = IsoModel.gridToIso(feet.gx, feet.gy);
-      this.owlContact.setPosition(fp.x, fp.y + 12).setDepth(SHADOW_BAND + (feet.gx + feet.gy) * 4 + 0.2).setVisible(true);
-      this.owlPool.setPosition(fp.x, fp.y + 10).setVisible(true);
-      this.owlLamp.setPosition(fp.x, fp.y - 26).setVisible(true);
-      var lvl = (L.lightMap && L.lightMap[tileIdx] !== undefined) ? L.lightMap[tileIdx] : IsoModel.lightLevel(feet.gx, feet.gy, lights);
-      var k = 0.55 + 0.45 * lvl;
-      var tint = (Math.round(255 * k) << 16) | (Math.round(240 * k) << 8) | Math.round(230 * k);
-      if (tint !== this.owlTint) { this.player.setTint(tint); this.owlTint = tint; }
-    },
-
     /** Knock-back flash when Mr Owl loses a fight */
     owlFlinch: function(onDone) {
       var self = this;
@@ -2238,84 +2079,6 @@ var CemScenes = (function() {
     },
 
     /**
-     * Every frame: move the reveal window with Mr Owl and touch only the
-     * tiles whose factor moved, the tombs, and the chunks whose ground
-     * brightened a step.
-     */
-    updateReveal: function() {
-      var t0 = this.perf ? performance.now() : 0;
-      var o = CemModel.owlPos(this.level);
-      var out = CemReveal.update(this.reveal, o.x, o.y, this.revealOut);
-      for (var i = 0; i < out.changed.length; i++) {
-        var idx = out.changed[i];
-        this.applyTile(idx);
-        this.groundPending[idx] = true;     // its peak may have risen past what its chunk holds
-      }
-      for (var id in this.tombObjs) {
-        if (this.tombObjs.hasOwnProperty(id)) this.applyTomb(this.tombObjs[id]);
-      }
-      if (this.perf) { this.perf.lastReveal = performance.now() - t0; this.perf.markReveal(this.perf.lastReveal); }
-    },
-
-    /**
-     * Ground that has come up since its chunk was baked is drawn as a tile
-     * sprite over the chunk, at the alpha that composites to what the tile
-     * should show now (both are the same picture, so coverage
-     * 1 - (1 - baked)(1 - sprite) = peak). The chunk is marked for a repaint
-     * and, once it holds the new value, the sprite goes. Runs after the
-     * world has baked this frame, so the two never disagree on a frame.
-     */
-    updateGround: function() {
-      var L = this.level, R = this.reveal, W = this.world;
-      var baked = this.groundBaked;
-      var pending = this.groundPending;
-      var dirty = null;
-      for (var key in pending) {
-        if (!pending.hasOwnProperty(key)) continue;
-        var idx = +key;
-        var t = L.tiles[idx];
-        var target = CemReveal.alphaAt(R, idx);
-        var have = W.isLive(W.chunkIndexOf(t.gx, t.gy)) ? baked[idx] : target;   // an unpainted chunk bakes the current value when it comes
-        if (target <= have + 1e-4) {
-          delete pending[key];
-          this.releaseGround(idx);
-          continue;
-        }
-        (dirty || (dirty = [])).push(idx);
-        // a bake a few frames behind is a step too small to see; a sprite
-        // only bridges a gap that would show
-        if (target - have < GROUND_SPRITE_GAP && !this.groundSprites[idx]) continue;
-        var img = this.groundSprites[idx] || this.acquireGround(idx, t);
-        img.setAlpha(have >= 1 ? 0 : 1 - (1 - target) / (1 - have));
-      }
-      if (dirty) W.markSeen(dirty);
-    },
-
-    acquireGround: function(idx, t) {
-      var img = this.groundFree.pop();
-      var frame = (t.kind === 'path' || t.kind === 'tomb_door' || t.kind === 'gate') ? 'path_' + (t.variant % 3) : 'grass_' + (t.variant % 4);
-      if (t.tombId && t.kind !== 'tomb_door') frame = 'path_2';
-      var p = IsoModel.gridToIso(t.gx, t.gy);
-      if (!img) {
-        img = this.add.image(p.x, p.y, 'cem_ground', frame).setOrigin(0.5, 0.5);
-        this.world.floorLayer.add(img);
-      } else {
-        img.setTexture('cem_ground', frame).setPosition(p.x, p.y).setVisible(true);
-      }
-      img.setDepth(GROUND_SPRITE_DEPTH + IsoModel.depthKey(t.gx, t.gy, 0)).setTint(lerpTint(this.level.lightMap[idx]));
-      this.groundSprites[idx] = img;
-      return img;
-    },
-
-    releaseGround: function(idx) {
-      var img = this.groundSprites[idx];
-      if (!img) return;
-      delete this.groundSprites[idx];
-      img.setVisible(false);
-      this.groundFree.push(img);
-    },
-
-    /**
      * Apply the reveal to every sprite in the level: boot, and the moments
      * the flow wants everything settled (a monster gone, a respawn).
      */
@@ -2331,138 +2094,11 @@ var CemScenes = (function() {
 
     // --- Camera and input ----------------------------------------------------------
 
-    hudOffset: function() {
-      var top = document.querySelector('.hud-top');
-      var dock = document.querySelector('.hud-dock');
-      var vw = window.innerWidth, vh = window.innerHeight;
-      var t = top ? top.getBoundingClientRect().bottom : 0;
-      var free = { left: 0, right: vw, top: Math.max(0, t), bottom: vh };
-      if (dock) {
-        var r = dock.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) {
-          var sideColumn = r.left > vw / 2 && r.height > vh / 2;
-          if (sideColumn) free.right = Math.min(free.right, r.left);
-          else free.bottom = Math.min(free.bottom, r.top);
-        }
-      }
-      return { x: vw / 2 - (free.left + free.right) / 2, y: vh / 2 - (free.top + free.bottom) / 2 };
-    },
-
-    focusOn: function(x, y, instant) {
-      var cam = this.cameras.main;
-      var off = this.hudOffset();
-      var tx = x + off.x / cam.zoom;
-      var ty = y + off.y / cam.zoom;
-      if (instant || REDUCED_MOTION) cam.centerOn(tx, ty);
-      else cam.pan(tx, ty, 550, 'Sine.easeInOut', true);
-    },
-
-    setupCamera: function() {
-      var self = this;
-      var b = this.level.bounds;
-      var cam = this.cameras.main;
-      cam.setBounds(b.x - 400, b.y - 400, b.width + 800, b.height + 800);
-      var w = this.scale.width || 800;
-      cam.setZoom(w < 600 ? 0.8 : Math.max(0.65, Math.min(1, w / 1000)));
-      this.scale.on('resize', function(size) {
-        cam.setSize(size.width, size.height);
-        self.layoutAtmosphere(size.width, size.height);
-        self.layoutRain();
-        self.followOffset = self.hudOffset();
-        if (self.player && self.player.visible) self.focusOn(self.player.x, self.player.y - 12, true);
-        self.world.update(true);
-      });
-    },
-
-    setInputEnabled: function(enabled) {
-      this.inputEnabled = !!enabled;
-    },
-
-    /**
-     * Mr Owl crossed onto another tile (or was put on one): bring the reveal
-     * up to date now rather than at the next frame. The model's lists of
-     * tiles it just remembered and tiles whose `vis` changed (`newlySeen`
-     * and `visChanged`, drained by the flow after this call) are not needed:
-     * the reveal window brightens the ground on its own as he approaches.
-     */
-    onTilesRevealed: function() {
-      this.updateReveal();
-    },
-
-    /** Brief ring on a tapped tile */
-    showTap: function(gx, gy) {
-      var p = IsoModel.gridToIso(gx, gy);
-      this.tapRing.setPosition(p.x, p.y).setDepth(SHADOW_BAND + IsoModel.depthKey(gx, gy, LAYERS.floor) + 0.7).setAlpha(1).setVisible(true);
-      if (this.tapTween) this.tapTween.stop();
-      var self = this;
-      this.tapTween = this.tweens.add({ targets: this.tapRing, alpha: 0, duration: 900, onComplete: function() { self.tapRing.setVisible(false); } });
-    },
-
-    setupInput: function() {
-      var self = this;
-      var cam = this.cameras.main;
-      var drag = null;
-      var pinch = null;
-
-      // One finger on the map steers Mr Owl (drag away from where you pressed);
-      // a tap without dragging walks him there. The camera always follows him.
-      var STEER_MAX = 70;
-      this.input.on('pointerdown', function(pointer) {
-        if (!self.inputEnabled) return;
-        drag = { x: pointer.x, y: pointer.y, moved: 0, steering: false };
-      });
-      this.input.on('pointermove', function(pointer) {
-        if (!drag || !pointer.isDown || pinch) return;
-        var dx = pointer.x - drag.x, dy = pointer.y - drag.y;
-        drag.moved = Math.sqrt(dx * dx + dy * dy);
-        if (drag.moved < 12) return;
-        drag.steering = true;
-        var d = Math.min(STEER_MAX, drag.moved);
-        var cb = callbacks(self);
-        if (cb.onSteer) cb.onSteer(dx / drag.moved * d / STEER_MAX, dy / drag.moved * d / STEER_MAX);
-      });
-      this.input.on('pointerup', function(pointer) {
-        if (!drag) return;
-        var wasPinch = !!pinch;
-        var steering = drag.steering;
-        var moved = drag.moved;
-        drag = null;
-        var cb = callbacks(self);
-        if (steering && cb.onSteer) cb.onSteer(0, 0);
-        if (self.input.pointer1.isDown || self.input.pointer2.isDown) return;
-        pinch = null;
-        if (wasPinch || steering || moved > 8 || !self.inputEnabled) return;
-        var world = cam.getWorldPoint(pointer.x, pointer.y);
-        var g = IsoModel.isoToGrid(world.x, world.y);
-        if (cb.onTileTap) cb.onTileTap(g.gx, g.gy);
-      });
-      this.input.on('wheel', function(pointer, objects, dx, dy) {
-        cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.4, 2));
-        self.world.update(true);
-      });
-      this.pinchState = function() { return pinch; };
-      this.setPinch = function(v) { pinch = v; };
-    },
-
-    /** Arrow keys and WASD steer like the stick */
-    readKeys: function() {
-      if (!this.keys) return null;
-      var k = this.keys;
-      var x = (k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0);
-      var y = (k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0);
-      if (!x && !y) return this.keyVec ? (this.keyVec = null, { x: 0, y: 0 }) : null;
-      var len = Math.sqrt(x * x + y * y);
-      this.keyVec = { x: x / len, y: y / len };
-      return this.keyVec;
-    },
-
     update: function(time, delta) {
       // the rain clock, which the storm shares, counts from the first frame:
       // create() ran before the scene Clock's first tick, when it still read 0
       if (!(this.rainT0 >= 0)) this.rainT0 = this.time.now;
-      var p1 = this.input.pointer1, p2 = this.input.pointer2;
-      var cam = this.cameras.main;
-      var cb = callbacks(this);
+      var cb = this.callbacks();
       var keys = this.readKeys();
       if (keys && cb.onSteer) cb.onSteer(keys.x, keys.y);
       var t0 = this.perf ? performance.now() : 0;
@@ -2478,19 +2114,7 @@ var CemScenes = (function() {
       var r0 = this.perf ? performance.now() : 0;
       this.updateRain(time, delta);
       if (this.perf) this.perf.markRain(performance.now() - r0);
-      if (this.player && this.player.visible) {
-        var tx = this.player.x + this.followOffset.x / cam.zoom;
-        var ty = this.player.y + this.followOffset.y / cam.zoom;
-        var k2 = 1 - Math.pow(0.002, Math.min(delta || 16, 100) / 1000);
-        var mx = cam.midPoint.x, my = cam.midPoint.y;
-        cam.centerOn(mx + (tx - mx) * k2, my + (ty - my) * k2);
-      }
-      if (p1 && p2 && p1.isDown && p2.isDown) {
-        var d = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-        var pinch = this.pinchState();
-        if (!pinch) this.setPinch({ dist: d, zoom: cam.zoom });
-        else cam.setZoom(Phaser.Math.Clamp(pinch.zoom * (d / pinch.dist), 0.4, 2));
-      }
+      this.followOwl(delta);
       this.world.update(false);
       var t1 = this.perf ? performance.now() : 0;
       this.updateGround();

@@ -173,7 +173,7 @@ let errorSink = null;
       const tick = CemModel.tickOwl;
       CemModel.tickOwl = function(lv, st, dt) { frameMs += dt; return tick(lv, st, dt); };
       ProtoCem.setSteer(0, -1);
-      await wait(700);
+      for (let t = 0; t < 10000 && frameMs < 250; t += 20) await wait(20);      // a slow run draws few frames
       ProtoCem.setSteer(0, 0);
       CemModel.tickOwl = tick;
       const after = { x: L.owl.x, y: L.owl.y };

@@ -137,6 +137,63 @@ var SFX = (function() {
       noise(0.35, 2.1, 0.4, 'lowpass', 500, 50),
       tone(0.05, 1.8, 0.3, 'sine', 62, 28)
     ] },
+    // a step in deep snow: a crunch, then the snow settling under it
+    'crunch': { dur: 0.17, steps: [
+      noise(0, 0.07, 0.3, 'bandpass', 2100, 1200),
+      noise(0.05, 0.11, 0.2, 'lowpass', 1300, 500)
+    ] },
+    // one push on skates: a blade drawn over the ice
+    'skate': { dur: 0.38, steps: [
+      noise(0, 0.34, 0.12, 'bandpass', 2600, 4400),
+      noise(0.02, 0.22, 0.08, 'highpass', 5200, 3600)
+    ] },
+    // the bells on the huskies' harness, once each bound
+    'sleigh-bells': { dur: 0.34, steps: [
+      tone(0, 0.16, 0.07, 'triangle', 2637), tone(0.01, 0.13, 0.05, 'sine', 3520),
+      tone(0.12, 0.18, 0.06, 'triangle', 2349.3), tone(0.13, 0.15, 0.04, 'sine', 3136),
+      noise(0, 0.28, 0.06, 'highpass', 3600, 2600)
+    ] },
+    // a husky: two short barks
+    'bark': { dur: 0.42, steps: [
+      tone(0, 0.11, 0.22, 'sawtooth', 420, 210, 'lowpass', 1500), noise(0, 0.07, 0.16, 'bandpass', 1300, 700),
+      tone(0.21, 0.13, 0.24, 'sawtooth', 460, 190, 'lowpass', 1500), noise(0.21, 0.08, 0.16, 'bandpass', 1300, 700)
+    ] },
+    // something thrown hard: air past the ear
+    'whoosh': { dur: 0.24, steps: [
+      noise(0, 0.22, 0.22, 'bandpass', 700, 2600)
+    ] },
+    // a snowball breaking up
+    'snow-splat': { dur: 0.22, steps: [
+      noise(0, 0.07, 0.5, 'lowpass', 1500, 500),
+      noise(0.03, 0.18, 0.2, 'highpass', 2600, 1800),
+      tone(0, 0.07, 0.2, 'sine', 190, 80)
+    ] },
+    // two candy canes meeting: a dry, sugary click with a little ring to it
+    'cane-clash': { dur: 0.3, steps: [
+      noise(0, 0.03, 0.32, 'highpass', 3200, 2400),
+      tone(0, 0.2, 0.14, 'triangle', 1660, 1580), tone(0.005, 0.24, 0.09, 'sine', 2490, 2400),
+      tone(0.07, 0.12, 0.07, 'triangle', 1975, 1900)
+    ] },
+    // small wings off in a hurry
+    'flutter': { dur: 0.42, steps: [
+      noise(0, 0.05, 0.22, 'bandpass', 900, 600), noise(0.07, 0.05, 0.2, 'bandpass', 950, 620),
+      noise(0.14, 0.05, 0.17, 'bandpass', 1000, 650), noise(0.21, 0.05, 0.13, 'bandpass', 1050, 700), noise(0.28, 0.06, 0.08, 'bandpass', 1100, 700)
+    ] },
+    // a crow, twice
+    'caw': { dur: 0.75, steps: [
+      tone(0, 0.24, 0.13, 'sawtooth', 620, 430, 'bandpass', 1300), noise(0, 0.22, 0.1, 'bandpass', 1500, 1000),
+      tone(0.38, 0.26, 0.12, 'sawtooth', 590, 400, 'bandpass', 1250), noise(0.38, 0.24, 0.09, 'bandpass', 1450, 950)
+    ] },
+    // a robin's few notes
+    'chirp': { dur: 0.62, steps: [
+      tone(0, 0.08, 0.07, 'sine', 3300, 4100), tone(0.1, 0.07, 0.07, 'sine', 4300, 3500),
+      tone(0.22, 0.1, 0.06, 'sine', 3000, 3900), tone(0.36, 0.06, 0.06, 'sine', 4500, 3700), tone(0.45, 0.12, 0.05, 'sine', 3500, 2900)
+    ] },
+    // a soft bump into a snow bank
+    'snow-bump': { dur: 0.22, steps: [
+      noise(0, 0.16, 0.4, 'lowpass', 420, 160),
+      tone(0, 0.1, 0.2, 'sine', 110, 60)
+    ] },
     // a foot landing in a shallow puddle: a soft wet slap and a short patter
     'splash': { dur: 0.26, steps: [
       noise(0, 0.10, 0.28, 'bandpass', 1900, 700),

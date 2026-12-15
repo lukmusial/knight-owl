@@ -65,3 +65,7 @@ tools/monsters3d/__pycache__/
 
 # GitHub Pages build of the Halloween cemetery (tools/pages/build.js)
 /dist/
+
+# Python bytecode and Blender backups
+__pycache__/
+*.blend1

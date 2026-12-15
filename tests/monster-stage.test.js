@@ -151,4 +151,25 @@ TestRunner.suite('MonsterStage', () => {
     TestRunner.assert(low.ay + low.ah <= 100.01, 'the frame ends inside the picture');
     TestRunner.assert(Math.abs(low.ay + low.ah * 0.5 - MonsterStage.GROUND * 100) < 0.01, 'feet still on the ground line');
   });
+
+  TestRunner.test('somebody who belongs in one place is always met there', () => {
+    const at = MonsterStage.backdropFor('penguin', 'christmas', 0.1, 'village_lake');
+    TestRunner.assertEqual(at, 'village_lake_1.jpg', 'the room named');
+    TestRunner.assertEqual(MonsterStage.backdropFor('penguin', 'christmas', 0.9, 'village_lake'), 'village_lake_2.jpg', 'its other variant');
+  });
+
+  TestRunner.test('the village\'s characters have what helping them plays', () => {
+    const fs = typeof require !== 'undefined' ? require('fs') : null;
+    const path = typeof require !== 'undefined' ? require('path') : null;
+    if (!fs) return;
+    const www = path.resolve(__dirname || '.', '..', 'www');
+    const rooms = MonsterStage.THEME_SCENES.christmas;
+    VILLAGERS.concat(LAKE_HUSKY).forEach(function(v) {
+      const card = JSON.parse(fs.readFileSync(path.join(www, MonsterStage.ANIM_DIR, v.kind + '.json'), 'utf8')).frames;
+      const map = JSON.parse(fs.readFileSync(path.join(www, 'assets/proto/iso/villagers', v.kind + '.json'), 'utf8')).frames;
+      TestRunner.assert(card.down_idle_0 && card.down_cheer_0 && card.down_sad_0 && card.up_idle_0, v.kind + ' on the card');
+      ['down', 'down_right', 'right', 'up_right', 'up'].forEach(function(f) { TestRunner.assert(map[f + '_idle_0'], v.kind + ' on the map, ' + f); });
+      TestRunner.assert(rooms.indexOf(v.scene) !== -1, v.id + ' stands in a painted room: ' + v.scene);
+    });
+  });
 });

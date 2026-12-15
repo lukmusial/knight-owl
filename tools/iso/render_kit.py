@@ -1,9 +1,9 @@
-"""Render Kenney 3D kit models as isometric sprites for the cemetery level.
+"""Render Kenney 3D kit models as isometric sprites for the cemetery and the Christmas village.
 
     blender -b --python tools/iso/render_kit.py -- \
         --kit graveyard=/path/kenney_graveyard-kit --kit nature=/path/kenney_nature-kit \
         --manifest tools/iso/cemetery_models.json --out www/assets/proto/iso/cemetery \
-        [--ppt 128] [--only grave_0,tomb_small] [--list] [--samples 48]
+        [--index cemetery.json] [--ppt 128] [--only grave_0,tomb_small] [--list] [--samples 48]
 
 Camera: orthographic, azimuth 45 deg, elevation 30 deg (asin 0.5), so a unit
 floor square projects to the 2:1 diamond of the isometric view. One model unit
@@ -12,13 +12,16 @@ down-right (+gx), world -Y is screen down-left (+gy), like render_torch.py.
 
 The manifest lists sprites: { name: { kit, src: [candidate basenames], footprint:
 [w, h], rot?, offset? [x, y, z] (tile units), scale?, light?: 'top'|[x,y,z],
-door?: [x, y, z], parts?: [{kit, src, pos?, rot?, scale?}] } }. `--list` prints
+door?: [x, y, z], parts?: [{kit, src, pos?, rot?, scale?, mirror?}], glow?: [{pos,
+size, color, strength}] } }. `mirror` flips a part left to right about its own
+origin; `glow` puts shining boxes inside a house, seen through its windows; a
+sprite's own `scale` next to `parts` scales the whole assembly. `--list` prints
 the bounding box of every model a manifest entry refers to (or of every model
 in the kits when no manifest is given) and renders nothing.
 
-Output: <out>/<name>.png (trimmed, transparent) and <out>/cemetery.json with
+Output: <out>/<name>.png (trimmed, transparent) and <out>/<index> with
 w, h, anchor (floor point of the footprint centre as a fraction of the image),
-footprint and the projected light/door points. Blender 4.x; Cycles.
+footprint and the projected light/door points. Blender 4.x or 5.x; Cycles.
 """
 import bpy, sys, os, json, math, glob
 import numpy as np
@@ -41,6 +44,7 @@ for spec in opt('--kit', multi=True):
     KITS[k] = os.path.expanduser(d)
 MANIFEST = opt('--manifest')
 OUT = opt('--out', 'www/assets/proto/iso/cemetery')
+INDEX = opt('--index', 'cemetery.json')
 PPT = int(opt('--ppt', 128))
 ONLY = set(opt('--only', '').split(',')) - {''}
 LIST = '--list' in argv
@@ -122,20 +126,63 @@ def fix_materials(objs):
             p.use_smooth = False
 
 
+def glow_material(g):
+    mat = bpy.data.materials.new('glow')
+    mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    bsdf.inputs['Base Color'].default_value = tuple(g['color']) + (1,)
+    bsdf.inputs['Emission Color'].default_value = tuple(g['color']) + (1,)
+    bsdf.inputs['Emission Strength'].default_value = g['strength']
+    return mat
+
+
+def light_panes(objs, lit):
+    """Make the faces of a part that lie wholly inside a box (the part's own units) shine: its window panes."""
+    mat = glow_material(lit)
+    for o in objs:
+        if o.type != 'MESH':
+            continue
+        at = [o.matrix_world @ v.co for v in o.data.vertices]
+        o.data.materials.append(mat)
+        for p in o.data.polygons:
+            if all(lit['lo'][i] <= at[v][i] <= lit['hi'][i] for v in p.vertices for i in range(3)):
+                p.material_index = len(o.data.materials) - 1
+
+
+def glow_box(g, whole):
+    """A shining box inside a house: what its windows show (strength 0 gives a plain one, such as a cap of snow)."""
+    x, y, z = [v / 2 for v in g['size']]
+    corners = [(a, b, c) for a in (-x, x) for b in (-y, y) for c in (-z, z)]
+    faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    me = bpy.data.meshes.new('glow')
+    me.from_pydata(corners, [], faces)
+    me.materials.append(glow_material(g))
+    o = bpy.data.objects.new('glow', me)
+    bpy.context.scene.collection.objects.link(o)
+    o.matrix_world = whole @ Matrix.Translation(Vector(g['pos'])) @ Matrix.Rotation(math.radians(g.get('tilt', 0)), 4, 'X')
+    return o
+
+
 def place_parts(entry):
     """Import every part of a sprite, apply its transform, return (objs, lo, hi)."""
     parts = entry.get('parts') or [dict(kit=entry['kit'], src=entry['src'], rot=entry.get('rot', 0),
                                         offset=entry.get('offset', [0, 0, 0]), scale=entry.get('scale', 1.0))]
+    whole = Matrix.Scale(float(entry.get('scale', 1.0)) if entry.get('parts') else 1.0, 4)
     objs = []
     for part in parts:
         path = find_model(part['kit'], part['src'] if isinstance(part['src'], list) else [part['src']])
         if not path:
             raise RuntimeError('no model for ' + str(part['src']) + ' in kit ' + part['kit'])
         new = import_model(path)
+        if part.get('lit'):
+            bpy.context.view_layer.update()
+            light_panes(new, part['lit'])
         s = float(part.get('scale', 1.0))
         rot = math.radians(float(part.get('rot', 0)))
         pos = part.get('pos') or part.get('offset') or [0, 0, 0]
-        M = Matrix.Translation(Vector(pos)) @ Matrix.Rotation(rot, 4, 'Z') @ Matrix.Scale(s, 4)
+        M = whole @ Matrix.Translation(Vector(pos)) @ Matrix.Rotation(rot, 4, 'Z') @ Matrix.Scale(s, 4)
+        if part.get('mirror'):
+            M = M @ Matrix.Diagonal((-1, 1, 1, 1))
         # transform the top-level objects of the import (children follow their parents)
         for o in new:
             if o.parent is None or o.parent not in new:
@@ -143,6 +190,9 @@ def place_parts(entry):
         objs += [o for o in new if o.type == 'MESH']
     bpy.context.view_layer.update()
     fix_materials(objs)
+    for g in entry.get('glow', []):
+        objs.append(glow_box(g, whole))
+    bpy.context.view_layer.update()
     lo, hi = bbox_of(objs)
     return objs, lo, hi
 
@@ -308,7 +358,7 @@ def main():
         return
     if not manifest:
         raise SystemExit('--manifest is required to render')
-    out_json = os.path.join(OUT, 'cemetery.json')
+    out_json = os.path.join(OUT, INDEX)
     result = {'ppt': PPT, 'sprites': {}}
     if os.path.exists(out_json):
         try:

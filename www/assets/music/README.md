@@ -37,3 +37,16 @@ Apache-2.0 model and code, instrumental via the `[inst]` tag). Unlike the
 MusicGen start theme there is no non-commercial clause on these files.
 `generate_loop.py` falls back to DiffRhythm (Apache-2.0), Stable Audio Open
 (Community License) and finally a local MusicGen (CC-BY-NC, development only).
+
+## Christmas village loop
+
+`christmas-sleighbells.mp3`: a 57 s seamless loop in mono at 96 kbps, made the
+same way as the cemetery loops: a 3 s crossfade, then `loudnorm=I=-20`. It was
+generated on this Mac with **ACE-Step 1.5** (MIT; the turbo model with the 1.7B planner), seed 21, from the
+prompt "Cheerful gentle winter village music for a children's game, soft
+sleigh bells, celesta and glockenspiel melody, pizzicato strings, warm
+clarinet, 92 bpm, major key, cosy and playful, original melody, background
+music, instrumental, loopable, no vocals". It was picked from four samples.
+The village plays it by default; `?music=none` switches it off, and the
+choice is remembered in `mrowl_xmas_music`. Only the Christmas site carries it
+(`VILLAGE_ONLY` in `tools/pages/build.js`).

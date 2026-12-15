@@ -516,7 +516,8 @@ body.on-game .monster-display .monster-stage {
 }
 body.proto .monster-display img,
 body.on-game .monster-display img {
-  max-height: 32vh;
+  /* the stage it stands in has a border and padding (24px) inside the same height: any taller and its foot is cut off */
+  max-height: calc(32vh - 24px);
   max-width: 100%;
   border: 3px solid var(--hud-gold);
   border-radius: 6px;

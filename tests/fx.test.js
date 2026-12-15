@@ -7,7 +7,7 @@
 TestRunner.suite('SFX Module', () => {
   var REQUIRED = ['tap', 'hit', 'wrong', 'correct', 'streak', 'defeat-monster', 'coin', 'coins',
     'attack', 'dragon-roar', 'victory', 'defeat-sting', 'step', 'turn', 'door', 'reveal',
-    'bump', 'knockback', 'pushback', 'torch-ignite', 'door-creak', 'drip', 'lava-bubble', 'thunder'];
+    'bump', 'knockback', 'pushback', 'torch-ignite', 'door-creak', 'drip', 'lava-bubble', 'thunder', 'crunch', 'skate', 'snow-bump'];
 
   TestRunner.test('all required recipes exist', () => {
     REQUIRED.forEach(function(name) {

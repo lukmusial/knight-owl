@@ -7,9 +7,9 @@
  *  - parses those launch parameters on the target page,
  *  - starts a new game or restores a save the same way main.js does, and
  *  - autosaves so a run can be continued in any view.
- * Levels: the dungeon (every view) and the Halloween cemetery (isometric
- * view only). A save remembers its level; restoring a cemetery save from a
- * view that does not support it reports `unsupportedLevel`.
+ * Levels: the dungeon (every view), the Halloween cemetery and Christmas in
+ * Santa's village (isometric view only). A save remembers its level; restoring
+ * one from a view that does not support it reports `unsupportedLevel`.
  */
 
 var ProtoSession = (function() {
@@ -17,11 +17,19 @@ var ProtoSession = (function() {
   var LEVEL_KEY = 'mrowl_dungeon_level';
   var LEVELS = {
     dungeon: { label: 'Dungeon', labelPL: 'Loch', views: ['classic', 'iso', 'fp'] },
-    cemetery: { label: 'Halloween Cemetery', labelPL: 'Cmentarz na Halloween', views: ['iso'] }
+    cemetery: { label: 'Halloween Cemetery', labelPL: 'Cmentarz na Halloween', views: ['iso'] },
+    christmas: { label: 'Santa\'s Village', labelPL: 'Wioska Świętego Mikołaja', views: ['iso'] }
   };
-  // Level of the run in progress ('dungeon' unless a cemetery was started/restored)
+  // Level of the run in progress and, for an outdoor level, its state (the dungeon's lives in Dungeon)
   var currentLevel = 'dungeon';
-  var cemeteryLevel = null;
+  var levelState = null;
+
+  /** The model behind an outdoor level, or null (a page may not load it) */
+  function modelOf(level) {
+    if (level === 'cemetery') return typeof CemModel !== 'undefined' ? CemModel : null;
+    if (level === 'christmas') return typeof XmasModel !== 'undefined' ? XmasModel : null;
+    return null;
+  }
   // A build that ships a single level (the GitHub Pages cemetery, see
   // tools/pages/build.js) declares it in a global MROWL_SITE = { level };
   // every launch then plays that level whatever the query string says
@@ -78,7 +86,12 @@ var ProtoSession = (function() {
 
   /** The CemModel level object of the cemetery run in progress (or null) */
   function getCemetery() {
-    return cemeteryLevel;
+    return currentLevel === 'cemetery' ? levelState : null;
+  }
+
+  /** Can a level be played in a view? (an unknown or missing level can) */
+  function playsIn(level, view) {
+    return !LEVELS[level] || LEVELS[level].views.indexOf(view) !== -1;
   }
 
   /** Level a player's save belongs to, or null without a save */
@@ -104,6 +117,17 @@ var ProtoSession = (function() {
    */
   function launcherUrl(name) {
     return 'index.html?launcher=1' + (name ? '&name=' + encodeURIComponent(name) : '');
+  }
+
+  /**
+   * Where the isometric page sends a player whose save, asked to continue,
+   * belongs to another level than the launch named: a site locked to one
+   * level back to its start page (playing on would autosave a dungeon run
+   * over the save), otherwise on to the save's own level.
+   */
+  function handOverUrl(name, level) {
+    if (siteLevel) return launcherUrl(name);
+    return launchUrl('iso', name, 'continue') + '&level=' + level;
   }
 
   /**
@@ -163,26 +187,38 @@ var ProtoSession = (function() {
   function startNew(name) {
     resetRun(name);
     currentLevel = 'dungeon';
-    cemeteryLevel = null;
+    levelState = null;
     Dungeon.generate();
     DungeonMap.calculateLayout(Dungeon.getEntranceId());
     return { loaded: false, name: name, level: 'dungeon' };
   }
 
   /**
-   * Start a fresh cemetery run (isometric view). The level is seeded from the
-   * player's name and the clock; the seed is what the save keeps.
+   * Start a fresh run of an outdoor level (isometric view). It is seeded from
+   * the player's name and the clock; the seed is what the save keeps.
+   * @param {string} level - 'cemetery' or 'christmas'
    * @param {string} name - Player name
    * @param {number} seed - Optional fixed seed
    */
-  function startNewCemetery(name, seed) {
+  function startNewLevel(level, name, seed) {
     resetRun(name);
-    currentLevel = 'cemetery';
-    if (seed === undefined) seed = (CemModel.seedFromString(name) ^ (Date.now() & 0xffffffff)) >>> 0;
+    currentLevel = level;
+    if (seed === undefined) seed = (GridKit.seedFromString(name) ^ (Date.now() & 0xffffffff)) >>> 0;
     var t0 = Date.now();
-    cemeteryLevel = CemModel.generate(seed);
-    if (cemeteryLevel) cemeteryLevel.genMs = Date.now() - t0;
-    return { loaded: false, name: name, level: 'cemetery', cemetery: cemeteryLevel };
+    levelState = modelOf(level).generate(seed);
+    if (levelState) levelState.genMs = Date.now() - t0;
+    return levelSession(false, name);
+  }
+
+  function startNewCemetery(name, seed) {
+    return startNewLevel('cemetery', name, seed);
+  }
+
+  /** What an outdoor level's flow is started with: `state`, also under the level's own name */
+  function levelSession(loaded, name) {
+    var out = { loaded: loaded, name: name, level: currentLevel, state: levelState };
+    out[currentLevel] = levelState;
+    return out;
   }
 
   /**
@@ -208,15 +244,17 @@ var ProtoSession = (function() {
       Sentences.init();
       Sentences.setUsedIds(data.usedSentenceQuestions || []);
     }
-    if (level === 'cemetery') {
-      currentLevel = 'cemetery';
+    if (level !== 'dungeon') {
       DungeonMap.init();
-      cemeteryLevel = (typeof CemModel !== 'undefined' && data.cemetery) ? CemModel.loadState(data.cemetery) : null;
-      if (!cemeteryLevel) return null;
-      return { loaded: true, name: name, level: 'cemetery', cemetery: cemeteryLevel };
+      var model = modelOf(level);
+      var state = model && data[level] ? model.loadState(data[level]) : null;
+      if (!state) return null;
+      currentLevel = level;
+      levelState = state;
+      return levelSession(true, name);
     }
     currentLevel = 'dungeon';
-    cemeteryLevel = null;
+    levelState = null;
     Dungeon.loadState(data.dungeon);
     if (data.mapState) {
       DungeonMap.loadState(data.mapState);
@@ -231,7 +269,7 @@ var ProtoSession = (function() {
    * Begin a session from the page's launch parameters.
    * "continue" falls back to a new game when no save exists.
    * @param {string} defaultName - Used when no name was passed
-   * @param {Object} opts - { level: 'dungeon'|'cemetery' for a new run,
+   * @param {Object} opts - { level: 'dungeon'|'cemetery'|'christmas' for a new run,
    *   levels: [...] the caller can play (default ['dungeon']) }
    */
   function begin(defaultName, opts) {
@@ -244,9 +282,7 @@ var ProtoSession = (function() {
       if (restored) return restored;
     }
     var level = opts.level || p.level || 'dungeon';
-    if (level === 'cemetery' && levels.indexOf('cemetery') !== -1 && typeof CemModel !== 'undefined') {
-      return startNewCemetery(name);
-    }
+    if (levels.indexOf(level) !== -1 && modelOf(level)) return startNewLevel(level, name);
     return startNew(name);
   }
 
@@ -255,7 +291,7 @@ var ProtoSession = (function() {
     var matchingIds = (typeof Matching !== 'undefined' && Matching.getUsedIds) ? Matching.getUsedIds() : [];
     var extra = { level: currentLevel };
     if (typeof Sentences !== 'undefined') extra.usedSentences = Sentences.getUsedIds();
-    if (currentLevel === 'cemetery' && cemeteryLevel) extra.cemetery = CemModel.exportState(cemeteryLevel);
+    if (levelState) extra[currentLevel] = modelOf(currentLevel).exportState(levelState);
     Save.saveGame(Player.exportState(), Dungeon.getState(), Questions.getUsedIds(), DungeonMap.getState(), matchingIds, extra);
     if (typeof UserProfile !== 'undefined') UserProfile.save();
     return true;
@@ -285,9 +321,12 @@ var ProtoSession = (function() {
     getCemetery: getCemetery,
     savedLevel: savedLevel,
     startNewCemetery: startNewCemetery,
+    startNewLevel: startNewLevel,
+    playsIn: playsIn,
     pageFor: pageFor,
     launchUrl: launchUrl,
     launcherUrl: launcherUrl,
+    handOverUrl: handOverUrl,
     parseParams: parseParams,
     setSiteLevel: setSiteLevel,
     getSiteLevel: getSiteLevel,

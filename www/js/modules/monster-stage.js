@@ -24,7 +24,7 @@ var MonsterStage = (function() {
   var MAP_ANIM_DIR = 'assets/proto/iso/monsters/';
   var BACKDROP_DIR = 'assets/proto/backdrops/';
   var IDLE_FPS = 4;
-  var CLIP_MS = { attack: 700, hit: 500 };
+  var CLIP_MS = { attack: 700, hit: 500, cheer: 1300, sad: 1100 };
   // how a defeated monster leaves: CemMonsters.EXIT plus the dungeon's own
   // (the dragon never walks the cemetery)
   var EXIT = {
@@ -39,7 +39,8 @@ var MonsterStage = (function() {
   // the rooms a monster can turn up in when nothing more fitting is named
   var THEME_SCENES = {
     dungeon: ['dungeon_hall', 'dungeon_crypt', 'dungeon_cave', 'dungeon_library'],
-    cemetery: ['cemetery_graves', 'cemetery_crypt', 'cemetery_gate', 'cemetery_chapel']
+    cemetery: ['cemetery_graves', 'cemetery_crypt', 'cemetery_gate', 'cemetery_chapel'],
+    christmas: ['village_square', 'village_lake', 'village_stable', 'village_camp', 'village_workshop']
   };
   // the room that suits a particular monster, per theme
   var SCENE_FOR = {
@@ -64,7 +65,7 @@ var MonsterStage = (function() {
   };
   var theme = 'dungeon';
 
-  /** Which level the cards are being shown for ('dungeon' | 'cemetery') */
+  /** Which level the cards are being shown for ('dungeon' | 'cemetery' | 'christmas') */
   function setTheme(name) {
     theme = Object.prototype.hasOwnProperty.call(THEME_SCENES, name) ? name : 'dungeon';
   }
@@ -74,14 +75,16 @@ var MonsterStage = (function() {
    * @param {string} id - monster id
    * @param {string} [which] - theme override; the level theme by default
    * @param {number} [rnd] - 0..1, which variant (random by default)
+   * @param {string} [place] - the scene itself, for someone who belongs in one
    * @returns {string} file name inside BACKDROP_DIR
    */
-  function backdropFor(id, which, rnd) {
+  function backdropFor(id, which, rnd, place) {
     var t = Object.prototype.hasOwnProperty.call(THEME_SCENES, which) ? which : theme;
     var named = SCENE_FOR[t];
     var r = typeof rnd === 'number' ? rnd : Math.random();
     var scene, v = r;
-    if (named && Object.prototype.hasOwnProperty.call(named, id)) scene = named[id];
+    if (place) scene = place;
+    else if (named && Object.prototype.hasOwnProperty.call(named, id)) scene = named[id];
     else {
       // the whole part of r picks the room, the fraction left over the
       // variant, so every room/variant pair can come up
@@ -102,7 +105,8 @@ var MonsterStage = (function() {
     spider: 0.5, clown: 1.2, giant_rat: 0.7, bat_swarm: 0.75, ghost: 0.85, lost_soul: 0.85, will_o_wisp: 0.6,
     slime: 0.7, treasure: 0.6, vampire_bunny: 0.7, goblin: 0.85,
     troll: 1.2, golem: 1.2, minotaur: 1.15, frankenstein: 1.1,
-    grim_reaper: 1.35, dragon: 1.0
+    grim_reaper: 1.35, dragon: 1.0,
+    polar_bear: 1.25, reindeer: 1.25, penguin: 0.9, village_elf: 0.9, husky: 0.85, trixie: 1, santa: 1.2
   };
 
   // where the feet stand and how tall an ordinary monster is, as fractions of
@@ -254,13 +258,13 @@ var MonsterStage = (function() {
    * question inside one fight.
    * @returns {string} file name inside BACKDROP_DIR
    */
-  function roomFor(id, which, rnd) {
+  function roomFor(id, which, rnd, place) {
     // kept per level as well as per monster: a zombie met in the dungeon
     // must not bring its crypt along to the cemetery
     var t = Object.prototype.hasOwnProperty.call(THEME_SCENES, which) ? which : theme;
     var key = t + ':' + id;
     if (typeof rnd !== 'number' && Object.prototype.hasOwnProperty.call(backdrops, key)) return backdrops[key];
-    backdrops[key] = backdropFor(id, t, rnd);
+    backdrops[key] = backdropFor(id, t, rnd, place);
     return backdrops[key];
   }
 
@@ -324,6 +328,12 @@ var MonsterStage = (function() {
     st.actor.style.backgroundPosition = s.pos;
   }
 
+  /** What it does between reactions: breathes, unless the card was given something else to keep doing */
+  function rest(st) {
+    if (st.rest) st.facing = pickFacing(st, st.rest.facing);
+    run(st, st.rest ? st.rest.clip : 'idle');
+  }
+
   function run(st, clip, ms, then) {
     if (!st.atlas) { if (then) then(); return; }
     var list = frames(st.atlas, clip, st.facing || pickFacing(st, 'down'));
@@ -333,15 +343,16 @@ var MonsterStage = (function() {
     var start = null;
     var shown = -1;
     var dur = ms || (list.length / IDLE_FPS) * 1000;
+    var loops = clip === 'idle' || (!then && !!st.rest && clip === st.rest.clip);
     function step(t) {
       if (start === null) start = t;
       var p = (t - start) / dur;
-      if (clip === 'idle') p = p % 1;
+      if (loops) p = p % 1;
       var i = Math.min(list.length - 1, Math.floor(p * list.length));
       // the idle clip changes frame four times a second: only touch the
       // style when it does, not on every animation frame
       if (i !== shown) { showFrame(st, list[i]); shown = i; }
-      if (clip !== 'idle' && p >= 1) { st.raf = 0; if (then) then(); return; }
+      if (!loops && p >= 1) { st.raf = 0; if (then) then(); return; }
       st.raf = requestAnimationFrame(step);
     }
     st.raf = requestAnimationFrame(step);
@@ -387,6 +398,8 @@ var MonsterStage = (function() {
    * Put a monster on the card: a painted room behind, the character on top.
    * @param {HTMLImageElement} img - the modal's monster image
    * @param {string} id - monster id
+   * @param {Object} [opts] - { theme, variant (0..1), scene: the room itself,
+   *   rest: { clip, facing } to keep playing instead of breathing }
    */
   function show(img, id, opts) {
     if (!img || !id) return;
@@ -395,7 +408,7 @@ var MonsterStage = (function() {
     if (!stage) return;
     opts = opts || {};
     var actor = actorFor(img);
-    var st = { img: img, actor: actor, id: id, atlas: null, raf: 0, sheetW: 0, sheetH: 0, facing: null, turnTimer: 0 };
+    var st = { img: img, actor: actor, id: id, atlas: null, raf: 0, sheetW: 0, sheetH: 0, facing: null, turnTimer: 0, rest: opts.rest || null };
     stages.push(st);
     actor.className = 'monster-actor';
     actor.style.cssText = '';
@@ -406,7 +419,7 @@ var MonsterStage = (function() {
     // card is shown again for every question of a fight, so the room is kept
     // for as long as the same monster stands in it: a new one each question
     // would flicker, and re-assigning src would abort the load in flight.
-    var file = BACKDROP_DIR + roomFor(id, opts.theme, opts.variant);
+    var file = BACKDROP_DIR + roomFor(id, opts.theme, opts.variant, opts.scene);
     if (img.getAttribute('src') !== file) {
       var tries = 0;
       var asked = file;            // the exact url of the load in flight
@@ -463,7 +476,8 @@ var MonsterStage = (function() {
           actor.style.backgroundImage = 'url(' + st.atlas.dir + id + '.png)';
           // it has its back to you and turns round as the card opens
           var facings = facingList(st);
-          if (!reduced() && facings.indexOf('up') !== -1 && facings.indexOf('down') !== -1) {
+          if (st.rest) rest(st);
+          else if (!reduced() && facings.indexOf('up') !== -1 && facings.indexOf('down') !== -1) {
             st.facing = 'up';
             var f0 = frames(st.atlas, 'idle', 'up');
             if (f0.length) showFrame(st, f0[0]);
@@ -512,11 +526,11 @@ var MonsterStage = (function() {
     opts = opts || {};
     return new Promise(function(resolve) {
       if (!st.atlas) { resolve(); return; }
-      if (clip === 'attack' || clip === 'hit') {
+      if (CLIP_MS[clip]) {
         // square up to the player first, then play the reaction
         if (st.turnTimer) { clearTimeout(st.turnTimer); st.turnTimer = 0; }
         st.facing = pickFacing(st, 'down');
-        run(st, clip, CLIP_MS[clip], function() { run(st, 'idle'); resolve(); });
+        run(st, clip, CLIP_MS[clip], function() { rest(st); resolve(); });
         return;
       }
       if (clip === 'leave') {

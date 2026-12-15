@@ -65,6 +65,24 @@ TestRunner.suite('ProtoSession', () => {
     Save.deleteSave('Someone Else');
   });
 
+  TestRunner.test('a run in Santa\'s village saves, and comes back only in a view that plays it', () => {
+    Questions.init();
+    var fresh = ProtoSession.startNewLevel('christmas', 'Snow Tester', 12);
+    TestRunner.assertEqual(fresh.level, 'christmas', 'a village run');
+    TestRunner.assertEqual(fresh.state, fresh.christmas, 'the flow gets its state');
+    TestRunner.assertEqual(ProtoSession.getCemetery(), null, 'and it is no cemetery');
+    ProtoSession.autoSave();
+    TestRunner.assertEqual(ProtoSession.savedLevel('Snow Tester'), 'christmas', 'the save knows its level');
+    TestRunner.assertEqual(Save.loadGame('Snow Tester').christmas.seed, 12, 'and keeps the village');
+    TestRunner.assertEqual(ProtoSession.restore('Snow Tester').unsupportedLevel, 'christmas', 'the dungeon views hand it over');
+    var back = ProtoSession.restore('Snow Tester', { levels: ['dungeon', 'christmas'] });
+    TestRunner.assertEqual(back.loaded + ' ' + back.level + ' ' + back.state.seed, 'true christmas 12', 'restored');
+    TestRunner.assertEqual(ProtoSession.playsIn('christmas', 'iso'), true, 'isometric view');
+    TestRunner.assertEqual(ProtoSession.playsIn('christmas', 'classic'), false, 'not the classic page');
+    TestRunner.assertEqual(ProtoSession.playsIn('dungeon', 'classic'), true, 'the dungeon plays anywhere');
+    Save.deleteSave('Snow Tester');
+  });
+
   TestRunner.test('cemetery runs save their level and restore only in views that play it', () => {
     Questions.init();
     var fresh = ProtoSession.startNewCemetery('Grave Tester', 77);
@@ -119,6 +137,21 @@ TestRunner.suite('ProtoSession', () => {
     ProtoSession.setSiteLevel('moon');
     TestRunner.assertEqual(ProtoSession.getSiteLevel(), null, 'unknown level unlocks');
     TestRunner.assertEqual(ProtoSession.parseParams('?name=A').level, undefined, 'no level once unlocked');
+  });
+
+  TestRunner.test('continuing another level\'s save hands the player over instead of playing the dungeon over it', () => {
+    Questions.init();
+    ProtoSession.startNewCemetery('Two Sites', 5);
+    ProtoSession.autoSave();
+    // the village's site asks to continue a name whose save is a cemetery run
+    ProtoSession.setSiteLevel('christmas');
+    var s = ProtoSession.restore('Two Sites', { levels: ['dungeon', 'christmas'] });
+    TestRunner.assertEqual(s.unsupportedLevel, 'cemetery', 'the save is not this site\'s level');
+    TestRunner.assertEqual(ProtoSession.handOverUrl(s.name, s.unsupportedLevel), 'index.html?launcher=1&name=Two%20Sites', 'back to the start page');
+    ProtoSession.setSiteLevel(null);
+    TestRunner.assertEqual(ProtoSession.handOverUrl(s.name, s.unsupportedLevel), 'isometric.html?name=Two%20Sites&action=continue&level=cemetery', 'unlocked: on to its own level');
+    TestRunner.assertEqual(ProtoSession.savedLevel('Two Sites'), 'cemetery', 'the save is untouched');
+    Save.deleteSave('Two Sites');
   });
 });
 

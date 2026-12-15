@@ -33,6 +33,8 @@
     .hw-note { margin: 6px 0 0; font-size: 0.85rem; color: var(--hud-parchment); text-shadow: 0 1px 2px #000; }
     .hw-note:empty { display: none; }
     #load-game-btn:disabled { opacity: 0.45; cursor: default; }
+    .hw-other { display: block; text-align: center; text-decoration: none; margin: 12px auto 0; max-width: 420px; }
+    .hw-other small { display: block; }
     .hw-app { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
     .hw-app [hidden] { display: none; }
     /* Browsers keep a page silent until the first tap; the veil takes it, so
@@ -105,6 +107,8 @@
         </ul>
       </details>
 
+      <a id="other-site" class="hud-btn-wide hw-other" href="christmas.html">Also: Santa's Christmas Village<small>Także: Wioska Świętego Mikołaja</small></a>
+
       <p class="start-footer">Your adventure is saved in this browser as you play. Art &amp; sound: <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0) &middot; UI kit: <a href="https://opengameart.org/content/rpg-gui-construction-kit-v10" target="_blank" rel="noopener">RPG GUI construction kit by Lamoot</a> (CC-BY 3.0) &middot; <a href="https://github.com/lukmusial/knight-owl" target="_blank" rel="noopener">Source</a></p>
     </div>
   </div>
@@ -115,159 +119,7 @@
   <script src="js/modules/complexity.js"></script>
   <script src="js/modules/sfx.js"></script>
   <script src="js/modules/music.js"></script>
-  <script>
-    (function() {
-      var NAME_KEY = 'mrowl_cem_last_name';
-      var PLAY = 'isometric.html';
-      var input = document.getElementById('player-name');
-      var newBtn = document.getElementById('new-game-btn');
-      var loadBtn = document.getElementById('load-game-btn');
-      var note = document.getElementById('hw-note');
-      var savesBox = document.getElementById('hw-saves');
-      var sfxBtn = document.getElementById('sfx-toggle');
-      // the start-screen theme of the main launcher (www/index.html); browsers
-      // hold it back until the first tap or key, which Music waits for
-      var THEME = 'assets/music/start-theme.mp3';
-
-      function showMute() {
-        var muted = SFX.isMuted();
-        sfxBtn.innerHTML = muted ? '&#x1f507;' : '&#x1f50a;';
-        sfxBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-      }
-      SFX.init();
-      Music.init();
-      Music.play(THEME);
-      showMute();
-      Complexity.bindPicker(document.getElementById('complexity-picker'));
-      var veil = document.getElementById('hw-veil');
-      function enter() {
-        if (veil.classList.contains('hidden')) return;
-        veil.classList.add('hidden');
-      }
-      // Music unlocks on the same tap or key (its listeners run in the capture phase)
-      veil.addEventListener('click', enter);
-      veil.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enter(); } });
-      veil.focus();
-      sfxBtn.addEventListener('click', function() {
-        SFX.setMuted(!SFX.isMuted());
-        Music.setMuted(SFX.isMuted());
-        showMute();
-      });
-
-      function stored(key) { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } }
-      function store(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage blocked */ } }
-
-      function cemeterySave(name) {
-        return !!name && ProtoSession.savedLevel(name) === 'cemetery';
-      }
-
-      function play(name, action) {
-        store(NAME_KEY, name);
-        // the site build locks the game to the cemetery, so only a plain www/ needs the level
-        var url = PLAY + '?name=' + encodeURIComponent(name) + '&action=' + action +
-          (ProtoSession.getSiteLevel() ? '' : '&level=cemetery');
-        // the theme fades out as the cemetery loads
-        if (Music.isPlaying()) {
-          Music.stop(300);
-          setTimeout(function() { location.href = url; }, 300);
-        } else {
-          location.href = url;
-        }
-      }
-
-      function currentName() {
-        return input.value.trim().substring(0, 20);
-      }
-
-      function refresh() {
-        var name = currentName();
-        var has = cemeterySave(name);
-        loadBtn.disabled = !has;
-        note.textContent = (name && has) ? 'New Adventure starts over; Continue picks up where ' + name + ' left off.' : '';
-      }
-
-      function listSaves() {
-        savesBox.innerHTML = '';
-        Save.listSaves().forEach(function(s) {
-          if (!cemeterySave(s.name) || s.name === currentName()) return;
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'hud-btn-wide';
-          b.textContent = 'Continue as ' + s.name + ' (' + s.monstersDefeated + ' monsters beaten)';
-          b.addEventListener('click', function() { play(s.name, 'continue'); });
-          savesBox.appendChild(b);
-        });
-      }
-
-      // --- installable app and offline play: the site build (tools/pages/build.js)
-      // adds the manifest and the service worker, so only there
-      if (ProtoSession.getSiteLevel()) setUpApp();
-
-      function setUpApp() {
-        var installBtn = document.getElementById('install-btn');
-        var installHelp = document.getElementById('install-help');
-        var offlineNote = document.getElementById('offline-note');
-        var standalone = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) ||
-          navigator.standalone === true;
-        // Safari on iPhone and iPad has no install prompt: the button explains the Share menu
-        var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        var deferred = null;
-        if (!standalone) {
-          if (ios) installBtn.hidden = false;
-          window.addEventListener('beforeinstallprompt', function(e) {
-            e.preventDefault();
-            deferred = e;
-            installBtn.hidden = false;
-          });
-          window.addEventListener('appinstalled', function() {
-            installBtn.hidden = true;
-            installHelp.hidden = true;
-          });
-          installBtn.addEventListener('click', function() {
-            if (deferred) {
-              deferred.prompt();
-              // the browser offers its prompt once; it fires beforeinstallprompt again if it may ask again
-              installBtn.hidden = true;
-              deferred = null;
-            } else if (ios) {
-              installHelp.hidden = !installHelp.hidden;
-            }
-          });
-        }
-        if (!('serviceWorker' in navigator)) return;
-        navigator.serviceWorker.addEventListener('message', function(e) {
-          var d = e.data || {};
-          if (d.type === 'offline-progress' && d.done < d.total) {
-            offlineNote.textContent = 'Saving the game for offline play\u2026 ' + Math.floor(100 * d.done / d.total) + '% / Zapisywanie gry do gry offline';
-          } else if (d.type === 'offline-ready' || d.type === 'offline-progress') {
-            offlineNote.textContent = 'Ready to play offline / Gotowe do gry bez internetu';
-            offlineNote.setAttribute('data-ready', '1');
-          }
-        });
-        navigator.serviceWorker.ready.then(function(reg) {
-          if (reg.active) reg.active.postMessage({ type: 'offline-status' });
-        });
-      }
-
-      var p = ProtoSession.parseParams();
-      input.value = p.name || stored(NAME_KEY);
-      refresh();
-      listSaves();
-
-      input.addEventListener('input', function() { refresh(); listSaves(); });
-      input.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') { e.preventDefault(); (loadBtn.disabled ? newBtn : loadBtn).click(); }
-      });
-      newBtn.addEventListener('click', function() {
-        var name = currentName();
-        if (!name) { input.focus(); note.textContent = 'Type your name first / Wpisz swoje imię'; return; }
-        play(name, 'new');
-      });
-      loadBtn.addEventListener('click', function() {
-        var name = currentName();
-        if (cemeterySave(name)) play(name, 'continue');
-      });
-    })();
-  </script>
+  <script src="js/proto/start-page.js"></script>
+  <script>StartPage.init('cemetery');</script>
 </body>
 </html>

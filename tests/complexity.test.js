@@ -82,4 +82,16 @@ TestRunner.suite('Complexity Module', () => {
     Combat.clearEncounter();
     Complexity.set('regular');
   });
+
+  TestRunner.test('a level can ask for its own words, and a chosen complexity still holds', () => {
+    setup('easy');
+    Questions.addQuestions(VOCABULARY_XMAS_QUESTIONS);
+    const easy = draw(60, () => Complexity.question(3, false, 'xmas'));
+    TestRunner.assert(easy.every(q => q.tag === 'xmas' && q.difficulty === 1), 'easy Christmas words');
+    setup('regular');
+    Questions.addQuestions(VOCABULARY_XMAS_QUESTIONS);
+    TestRunner.assert(draw(30, () => Complexity.question(2, false, 'xmas')).every(q => q.tag === 'xmas'), 'only the tagged ones');
+    setup('regular');
+    TestRunner.assert(draw(300, () => Complexity.question(1, false)).every(q => q.tag !== 'xmas'), 'nowhere else');
+  });
 });

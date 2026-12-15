@@ -15,6 +15,13 @@
     "ios:open": "npx cap open ios",
     "ios:run": "npx cap copy ios && npx cap run ios",
     "test:cem": "node tools/smoke/cemetery.js",
+    "test:xmas:snow": "node tools/smoke/xmas-snow-check.js",
+    "test:xmas:sleigh": "node tools/smoke/xmas-sleigh-check.js",
+    "test:xmas:fights": "node tools/smoke/xmas-fights-check.js",
+    "test:xmas:zoom": "node tools/smoke/xmas-zoom-check.js",
+    "test:xmas:animals": "node tools/smoke/xmas-animals-check.js",
+    "test:xmas:help": "node tools/smoke/xmas-help-check.js",
+    "test:xmas:perf": "node tools/smoke/xmas-perf.js",
     "test:cem:perf": "node tools/smoke/cem-perf.js",
     "test:cem:reveal": "node tools/smoke/cem-reveal-check.js",
     "test:cem:defeat": "node tools/smoke/cem-defeat-check.js",
@@ -40,10 +47,10 @@
     "vendor:three": "esbuild www/js/lib/three-entry.js --bundle --format=iife --global-name=THREE --target=es2017 --minify --legal-comments=none --outfile=www/js/lib/three.bundle.js",
     "vendor:phaser": "esbuild node_modules/phaser/dist/phaser.js --minify --target=es2017 --legal-comments=inline --outfile=www/js/lib/phaser.min.js",
     "vendor": "npm run vendor:three && npm run vendor:phaser",
-    "proto": "python3 -m http.server 8080 -d www",
+    "proto": "python3 tools/serve.py www 8080",
     "pages:build": "node tools/pages/build.js",
     "pages:serve": "node tools/pages/build.js && python3 -m http.server 8090 -d dist/pages",
-    "test:pages": "node tools/pages/build.js && node tools/smoke/cemetery.js --site dist/pages && node tools/pages/offline-check.js --site dist/pages"
+    "test:pages": "node tools/pages/build.js && node tools/smoke/cemetery.js --site dist/pages && node tools/pages/offline-check.js --site dist/pages && node tools/smoke/xmas-help-check.js --site dist/pages --phone && node tools/pages/offline-check.js --site dist/pages --level christmas"
   },
   "keywords": [
     "game",

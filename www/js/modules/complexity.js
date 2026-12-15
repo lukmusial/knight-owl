@@ -55,11 +55,15 @@ var Complexity = (function() {
     return dropsGrammar() ? 'matching' : category;
   }
 
-  /** Quiz question for an encounter; a boss asks the hardest ones, with repeats */
-  function question(difficulty, boss) {
+  /**
+   * Quiz question for an encounter; a boss asks the hardest ones, with repeats
+   * @param {string} [tag] - only questions with this tag (a level's own words)
+   */
+  function question(difficulty, boss, tag) {
     return Questions.getQuestion(level(boss ? 3 : difficulty), null, !!boss, {
       exclude: dropsGrammar() ? ['grammar'] : [],
-      exact: isEasy()
+      exact: isEasy(),
+      tag: tag
     });
   }
 

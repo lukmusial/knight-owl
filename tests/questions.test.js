@@ -105,7 +105,8 @@ TestRunner.suite('Questions Module', () => {
       // it fail about one run in 180)
       prompt: 'What does "testowe" mean?',
       options: ['a', 'b', 'c', 'd'],
-      correctIndex: 0
+      correctIndex: 0,
+      explanation: 'Testowe = of a test.'     // a later test wants one from whatever it draws
     };
 
     Questions.addQuestions([newQuestion]);

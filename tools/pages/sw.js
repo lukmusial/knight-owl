@@ -1,8 +1,12 @@
 /**
- * Service worker of the Halloween cemetery site (GitHub Pages).
+ * Service worker of a level's site on GitHub Pages: the Halloween cemetery
+ * at the root, Santa's village under christmas/.
  *
- * tools/pages/build.js copies this file to the site root and fills in
- * PRECACHE: every file of the site with a content hash. On install the whole
+ * tools/pages/build.js copies this file to the site's folder and fills in
+ * PRECACHE (every file of the site with a content hash), PREFIX (each site's
+ * caches have their own, since a new version deletes the older caches with
+ * its prefix) and SKIP (folders of another site nested in this one, whose
+ * requests are left to that site's worker). On install the whole
  * game is saved (a level loads monsters, cards, backdrops and music while it
  * is played, so caching only what the first visit fetched would not do), so
  * it plays offline once the first visit has finished saving. Files whose hash
@@ -13,7 +17,8 @@
  */
 var PRECACHE = /*PRECACHE*/[];
 var VERSION = '/*VERSION*/';
-var PREFIX = 'mrowl-cem-';
+var PREFIX = '/*PREFIX*/';
+var SKIP = /*SKIP*/[];
 var CACHE = PREFIX + VERSION;
 var REVS = '__revs__';
 var PARALLEL = 6;
@@ -103,6 +108,10 @@ self.addEventListener('fetch', function(event) {
   var req = event.request;
   var url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  var scope = new URL(self.registration.scope).pathname;
+  for (var i = 0; i < SKIP.length; i++) {
+    if (url.pathname.indexOf(scope + SKIP[i]) === 0) return;
+  }
   // the site root is index.html; launch parameters do not make another file
   var key = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
   event.respondWith(caches.open(CACHE).then(function(cache) {
