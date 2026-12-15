@@ -17,12 +17,21 @@
   </div>
   <div id="iso-loading" class="hud-loading"><div class="bi"><span class="bi-en">Entering the dungeon&hellip;</span><span class="bi-pl">Wchodzisz do lochu&hellip;</span></div></div>
   <script>
-    // Opened for the cemetery: say so before the first paint, not only once
-    // cem-main.js runs (the dungeon's line used to show first)
-    if (/[?&]level=cemetery(&|$)/.test(location.search) || (typeof MROWL_SITE !== 'undefined' && MROWL_SITE.level === 'cemetery')) {
-      document.querySelector('#iso-loading .bi-en').textContent = 'Entering a haunted cemetery\u2026';
-      document.querySelector('#iso-loading .bi-pl').textContent = 'Wchodzisz na nawiedzony cmentarz\u2026';
-    }
+    // Opened for the cemetery or the village: say so before the first paint, not only once
+    // cem-main.js or xmas-main.js runs (the dungeon's line used to show first). Keep these
+    // in step with the lines those two set
+    (function() {
+      var LINES = {
+        cemetery: ['Entering a haunted cemetery\u2026', 'Wchodzisz na nawiedzony cmentarz\u2026'],
+        christmas: ['On the way to Santa\u2019s village\u2026', 'W drodze do wioski \u015awi\u0119tego Miko\u0142aja\u2026']
+      };
+      var m = /[?&]level=([a-z]+)/.exec(location.search);
+      var level = typeof MROWL_SITE !== 'undefined' ? MROWL_SITE.level : (m && m[1]);
+      var line = LINES[level];
+      if (!line) return;
+      document.querySelector('#iso-loading .bi-en').textContent = line[0];
+      document.querySelector('#iso-loading .bi-pl').textContent = line[1];
+    })();
   </script>
   <div id="iso-modals"></div>
 
