@@ -359,6 +359,17 @@ const UI = (function() {
     return typeof FX !== 'undefined';
   }
 
+  /**
+   * Someone Mr Owl is helping, not fighting (`friendly` on the encounter's
+   * monster): they are glad of a right answer and sorry about a wrong one,
+   * and neither hurt nor hurt anybody.
+   * @returns {Promise} resolves when they are done
+   */
+  function friendReacts(img, success) {
+    if (typeof MonsterStage === 'undefined') return Promise.resolve();
+    return MonsterStage.play(img, success ? 'cheer' : 'sad');
+  }
+
   function playSfx(name, opts) {
     if (typeof SFX !== 'undefined') SFX.play(name, opts);
   }
@@ -391,6 +402,14 @@ const UI = (function() {
     var actor = (typeof MonsterStage !== 'undefined' && MonsterStage.actorFor(img)) || img;
     var monsterId = currentQuizMonsterId;
     var content = elements.quizModal ? elements.quizModal.querySelector('.modal-content') : null;
+
+    if (currentQuizFriendly) {
+      FX.play(result.success ? 'correct' : 'wrong');
+      FX.haptic(result.success ? 'onCorrectAnswer' : 'onWrongAnswer');
+      return FX.answerFeedback(btn, result.success, result.success ? undefined : correctBtn).then(function() {
+        return friendReacts(img, result.success);
+      });
+    }
 
     if (result.success) {
       FX.play('correct');
@@ -445,6 +464,8 @@ const UI = (function() {
   }
 
   var currentQuizMonsterId = null;
+  var currentQuizFriendly = false;
+  var shownStreak = 0;       // dots filled on the card now
 
   /**
    * Show a specific screen
@@ -798,9 +819,14 @@ const UI = (function() {
    * without this the button kept reading the first one out.
    * @param {Object} question - the question now on the card
    */
+  /** The Polish word a vocabulary question asks about, to be read out; null for any other question */
+  function polishWordOf(question) {
+    return question && question.category === 'vocabulary' ? extractPolishWord(question.prompt) : null;
+  }
+
   function wireSpeakWord(question) {
     if (!elements.speakWordBtn) return;
-    var polishWord = question && question.category === 'vocabulary' ? extractPolishWord(question.prompt) : null;
+    var polishWord = polishWordOf(question);
     if (polishWord) {
       elements.speakWordBtn.classList.remove('hidden');
       elements.speakWordBtn.onclick = function() { speakPolishWord(polishWord); };
@@ -820,6 +846,9 @@ const UI = (function() {
 
     const { monster, question, isDragon, dragonStreak } = encounter;
     currentQuizMonsterId = monster ? monster.id : null;
+    currentQuizFriendly = !!(monster && monster.friendly);
+    shownStreak = dragonStreak || 0;
+    elements.quizModal.classList.toggle('friendly', currentQuizFriendly);
     const labels = getLabels();
     currentQuizQuestion = question;
 
@@ -836,7 +865,7 @@ const UI = (function() {
       // Use monster-specific image, fallback to placeholder
       // MonsterStage owns the image's loading and its fallbacks; setting an
       // onerror here as well would replace its retry guard
-      if (typeof MonsterStage !== 'undefined') MonsterStage.show(elements.monsterImage, monster.id);
+      if (typeof MonsterStage !== 'undefined') MonsterStage.show(elements.monsterImage, monster.id, monster.stage);
       else {
         elements.monsterImage.onerror = function() {
           this.src = 'assets/placeholder.svg';
@@ -991,12 +1020,14 @@ const UI = (function() {
           `).join('')}
         </div>
       `;
-      if (hasFx() && streak > 0) {
+      var gained = streak > shownStreak;        // the tug on the ice can also slip back
+      shownStreak = streak;
+      if (hasFx() && streak > 0 && gained) {
         var dots = elements.dragonProgress.querySelectorAll('.streak-dot');
         FX.streakPulse(dots[streak - 1]);
         playSfx('streak');
         var taunt = MonsterStage && MonsterStage.actorFor(elements.monsterImage);
-        if (taunt) FX.animateClass(taunt, 'fx-taunt', 700);
+        if (taunt && !currentQuizFriendly) FX.animateClass(taunt, 'fx-taunt', 700);
       }
     }
 
@@ -1166,15 +1197,15 @@ const UI = (function() {
         // from the first frame and does not jump when the loot appears
         elements.lootContainer.innerHTML = `
             <h4>
-              <span class="label-en">${getLabel(labels, 'lootObtained', 'en', 'Loot obtained:')}</span>
-              <span class="label-pl">${getLabel(labels, 'lootObtained', 'pl', 'Zdobyte łupy:')}</span>
+              <span class="label-en">${(result.lootTitle && result.lootTitle.en) || getLabel(labels, 'lootObtained', 'en', 'Loot obtained:')}</span>
+              <span class="label-pl">${(result.lootTitle && result.lootTitle.pl) || getLabel(labels, 'lootObtained', 'pl', 'Zdobyte łupy:')}</span>
             </h4>
             <ul class="loot-list">
               ${result.loot.map(item => `
                 <li>
                   <span class="loot-pl loot-primary">${item.namePL || item.name}</span>
                   <span class="loot-en loot-secondary">${item.name}</span>
-                  <span class="loot-value">(${item.value}g)</span>
+                  ${item.value === undefined ? '' : `<span class="loot-value">(${item.value}g)</span>`}
                 </li>
               `).join('')}
             </ul>
@@ -1326,9 +1357,22 @@ const UI = (function() {
    */
   function showVictoryScreen(summary, onPlayAgain) {
     summary = summary || {};
+    // a level may end on a picture of its own
+    const picture = summary.picture && document.querySelector('#victory-screen .victory-image');
+    if (picture) picture.setAttribute('data-src', summary.picture);
     showScreen('victory');
 
     const labels = getLabels();
+
+    // what this level counts; the fighting levels count monsters and gold
+    const rows = summary.rows || [
+      { en: 'Monsters Defeated', pl: 'Pokonane Potwory', value: summary.monstersDefeated },
+      { en: 'Questions Answered', pl: 'Udzielone Odpowiedzi', value: `${summary.questionsCorrect} / ${summary.questionsTotal}` },
+      { en: 'Accuracy', pl: 'Dokładność', value: `${summary.accuracy}%` },
+      { en: 'Total Treasure', pl: 'Całkowity Skarb', value: `${summary.totalLoot} gold / złota` },
+      { en: 'Items Collected', pl: 'Zebrane Przedmioty', value: summary.itemsCollected },
+      { en: 'Play Time', pl: 'Czas Gry', value: summary.playTime }
+    ];
 
     if (elements.victoryStats) {
       elements.victoryStats.innerHTML = `
@@ -1342,48 +1386,14 @@ const UI = (function() {
         </p>
 
         <div class="final-stats">
+          ${rows.map(r => `
           <div class="final-stat">
             <span class="final-stat-label">
-              <span class="label-en">Monsters Defeated</span>
-              <span class="label-pl">Pokonane Potwory</span>
+              <span class="label-en">${r.en}</span>
+              <span class="label-pl">${r.pl}</span>
             </span>
-            <span class="final-stat-value">${summary.monstersDefeated}</span>
-          </div>
-          <div class="final-stat">
-            <span class="final-stat-label">
-              <span class="label-en">Questions Answered</span>
-              <span class="label-pl">Udzielone Odpowiedzi</span>
-            </span>
-            <span class="final-stat-value">${summary.questionsCorrect} / ${summary.questionsTotal}</span>
-          </div>
-          <div class="final-stat">
-            <span class="final-stat-label">
-              <span class="label-en">Accuracy</span>
-              <span class="label-pl">Dokładność</span>
-            </span>
-            <span class="final-stat-value">${summary.accuracy}%</span>
-          </div>
-          <div class="final-stat">
-            <span class="final-stat-label">
-              <span class="label-en">Total Treasure</span>
-              <span class="label-pl">Całkowity Skarb</span>
-            </span>
-            <span class="final-stat-value">${summary.totalLoot} gold / złota</span>
-          </div>
-          <div class="final-stat">
-            <span class="final-stat-label">
-              <span class="label-en">Items Collected</span>
-              <span class="label-pl">Zebrane Przedmioty</span>
-            </span>
-            <span class="final-stat-value">${summary.itemsCollected}</span>
-          </div>
-          <div class="final-stat">
-            <span class="final-stat-label">
-              <span class="label-en">Play Time</span>
-              <span class="label-pl">Czas Gry</span>
-            </span>
-            <span class="final-stat-value">${summary.playTime}</span>
-          </div>
+            <span class="final-stat-value">${r.value}</span>
+          </div>`).join('')}
         </div>
       `;
     }
@@ -1437,7 +1447,7 @@ const UI = (function() {
     // Set monster info
     if (elements.matchingMonsterImage) {
       if (hasFx()) FX.resetMonster(elements.matchingMonsterImage);
-      if (typeof MonsterStage !== 'undefined' && monster.id) MonsterStage.show(elements.matchingMonsterImage, monster.id);
+      if (typeof MonsterStage !== 'undefined' && monster.id) MonsterStage.show(elements.matchingMonsterImage, monster.id, monster.stage);
       else {
         elements.matchingMonsterImage.onerror = function() {
           elements.matchingMonsterImage.onerror = null;
@@ -1462,7 +1472,8 @@ const UI = (function() {
       Matching.startMatching(set);
     }
 
-    renderMatchingColumns(onComplete);
+    elements.matchingModal.classList.toggle('friendly', !!monster.friendly);
+    renderMatchingColumns(onComplete, !!monster.friendly);
 
     hideDirectionBar();
     elements.matchingModal.classList.remove('hidden');
@@ -1472,8 +1483,9 @@ const UI = (function() {
   /**
    * Render the matching columns with current state
    * @param {Function} onComplete - Callback when matching ends
+   * @param {boolean} friendly - they are being helped, not fought
    */
-  function renderMatchingColumns(onComplete) {
+  function renderMatchingColumns(onComplete, friendly) {
     if (!elements.matchingLeft || !elements.matchingRight) return;
     if (typeof Matching === 'undefined') return;
 
@@ -1547,9 +1559,10 @@ const UI = (function() {
           btn.disabled = true;
         });
 
-        playSfx('defeat-monster');
-        if (hasFx()) FX.haptic('onMonsterDefeated');
-        var defeatFx = hasFx() ? FX.monsterDefeat(elements.matchingMonsterImage) : Promise.resolve();
+        playSfx(friendly ? 'correct' : 'defeat-monster');
+        if (hasFx()) FX.haptic(friendly ? 'onCorrectAnswer' : 'onMonsterDefeated');
+        var defeatFx = friendly ? friendReacts(elements.matchingMonsterImage, true)
+          : (hasFx() ? FX.monsterDefeat(elements.matchingMonsterImage) : Promise.resolve());
         var minDelay = new Promise(function(resolve) { setTimeout(resolve, 400); });
         Promise.all([defeatFx, minDelay]).then(function() {
           if (onComplete) onComplete(true);
@@ -1574,13 +1587,13 @@ const UI = (function() {
         // for it, as on the quiz card
         var matchImg = elements.matchingMonsterImage;
         var lunger = (typeof MonsterStage !== 'undefined' && MonsterStage.actorFor(matchImg)) || matchImg;
-        if (typeof MonsterStage !== 'undefined') {
+        if (!friendly && typeof MonsterStage !== 'undefined') {
           MonsterStage.allowLunge(matchImg, 1000);
           MonsterStage.play(matchImg, 'attack');
         }
-        var attackFx = hasFx()
+        var attackFx = friendly ? friendReacts(matchImg, false) : (hasFx()
           ? FX.monsterAttack(lunger, elements.matchingModal.querySelector('.modal-content'))
-          : Promise.resolve();
+          : Promise.resolve());
         var minWrongDelay = new Promise(function(resolve) { setTimeout(resolve, 800); });
         Promise.all([attackFx, minWrongDelay]).then(function() {
           if (onComplete) onComplete(false);
@@ -1607,7 +1620,7 @@ const UI = (function() {
   var SENTENCE_DRAG_PX = 6;
   // How long the marked tiles stay up before the monster strikes on a final miss
   var SENTENCE_WRONG_HOLD_MS = 1400;
-  var sentenceSession = null;   // { onComplete, busy, drag, suppressClickUntil }
+  var sentenceSession = null;   // { onComplete, friendly, busy, drag, suppressClickUntil }
 
   function escapeTileText(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1626,7 +1639,7 @@ const UI = (function() {
     var img = elements.sentenceMonsterImage;
     if (img) {
       if (hasFx()) FX.resetMonster(img);
-      if (typeof MonsterStage !== 'undefined' && monster.id) MonsterStage.show(img, monster.id);
+      if (typeof MonsterStage !== 'undefined' && monster.id) MonsterStage.show(img, monster.id, monster.stage);
       else {
         img.onerror = function() {
           img.onerror = null;
@@ -1648,7 +1661,8 @@ const UI = (function() {
     if (elements.sentencePrompt) elements.sentencePrompt.textContent = q.prompt;
 
     Sentences.start(q);
-    sentenceSession = { onComplete: onComplete, busy: false, drag: null, suppressClickUntil: 0 };
+    sentenceSession = { onComplete: onComplete, friendly: !!monster.friendly, busy: false, drag: null, suppressClickUntil: 0 };
+    elements.sentenceModal.classList.toggle('friendly', sentenceSession.friendly);
     wireSentenceModal();
     if (elements.sentenceSlots) elements.sentenceSlots.classList.remove('correct', 'nudge');
     setSentenceFeedback(null);
@@ -1870,9 +1884,9 @@ const UI = (function() {
     if (verdict.verdict === 'correct') {
       if (elements.sentenceSlots) elements.sentenceSlots.classList.add('correct');
       setSentenceFeedback(null);
-      playSfx('defeat-monster');
-      if (hasFx()) FX.haptic('onMonsterDefeated');
-      var defeatFx = hasFx() ? FX.monsterDefeat(img) : Promise.resolve();
+      playSfx(session.friendly ? 'correct' : 'defeat-monster');
+      if (hasFx()) FX.haptic(session.friendly ? 'onCorrectAnswer' : 'onMonsterDefeated');
+      var defeatFx = session.friendly ? friendReacts(img, true) : (hasFx() ? FX.monsterDefeat(img) : Promise.resolve());
       var minDelay = new Promise(function(resolve) { setTimeout(resolve, 600); });
       Promise.all([defeatFx, minDelay]).then(function() {
         if (session.onComplete) session.onComplete(true, verdict);
@@ -1887,13 +1901,13 @@ const UI = (function() {
     setTimeout(function() {
       if (sentenceSession !== session) return;
       var lunger = (typeof MonsterStage !== 'undefined' && MonsterStage.actorFor(img)) || img;
-      if (typeof MonsterStage !== 'undefined') {
+      if (!session.friendly && typeof MonsterStage !== 'undefined') {
         MonsterStage.allowLunge(img, 1000);
         MonsterStage.play(img, 'attack');
       }
-      var attackFx = hasFx()
+      var attackFx = session.friendly ? friendReacts(img, false) : (hasFx()
         ? FX.monsterAttack(lunger, elements.sentenceModal.querySelector('.modal-content'))
-        : Promise.resolve();
+        : Promise.resolve());
       var minWrongDelay = new Promise(function(resolve) { setTimeout(resolve, 800); });
       Promise.all([attackFx, minWrongDelay]).then(function() {
         if (session.onComplete) session.onComplete(false, verdict);
@@ -1988,6 +2002,7 @@ const UI = (function() {
     renderDirectionBar,
     hideDirectionBar,
     speakPolishWord,
+    polishWordOf,
     isSpeechInProgress,
     playAnswerFx,
     setSfxToggleState,

@@ -25,6 +25,8 @@ var ProtoHud = (function() {
   var ICONS = {
     skull: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#e8d9b0" d="M12 2a8 8 0 0 0-8 8c0 2.7 1.3 4.6 3 5.8V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3.2c1.7-1.2 3-3.1 3-5.8a8 8 0 0 0-8-8zm-3 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm6 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm-4 4h2l-1 2-1-2z"/></svg>',
     scroll: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#e6d3a3" d="M6 3h11a3 3 0 0 1 3 3v2h-4V6H8v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2h4v2h1V6a3 3 0 0 1 1-3z"/><path fill="#8a6a2a" d="M9 8h7v2H9zm0 4h7v2H9z"/></svg>',
+    present: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#d8343f" d="M3 8h18v4H3zM4 13h16v8H4z"/><path fill="#ffd97a" d="M10.5 8h3v13h-3z"/><path fill="none" stroke="#ffd97a" stroke-width="2" d="M12 8C9 2 4 4 7 7c1 1 3 1 5 1 2 0 4 0 5-1 3-3-2-5-5 1z"/></svg>',
+    husky: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#e6ecf7" d="M4 3l4 4h8l4-4v10c0 5-4 9-8 9s-8-4-8-9z"/><path fill="#5a6478" d="M4 3l4 4h8l4-4v8l-4-2-4 4-4-4-4 2z"/><circle cx="9" cy="13.5" r="1.2" fill="#1c2430"/><circle cx="15" cy="13.5" r="1.2" fill="#1c2430"/><path fill="#1c2430" d="M10 17h4l-2 2.4z"/></svg>',
     coins: '<svg class="hud-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3" fill="#ffd97a"/><path fill="#d9a441" d="M5 9c0 1.7 3.1 3 7 3s7-1.3 7-3v3c0 1.7-3.1 3-7 3s-7-1.3-7-3z"/><path fill="#b8860b" d="M5 14c0 1.7 3.1 3 7 3s7-1.3 7-3v3c0 1.7-3.1 3-7 3s-7-1.3-7-3z"/></svg>'
   };
 
@@ -156,13 +158,73 @@ var ProtoHud = (function() {
     return hud;
   }
 
+  /** One number of the top bar; a level that does not count it has no place for it */
+  function setStat(name, text) {
+    var stat = els.stats && els.stats.querySelector('[data-stat="' + name + '"]');
+    if (stat) stat.textContent = text;
+    return stat;
+  }
+
   function updateStats(s) {
+    setStat('monsters', s.monstersDefeated || 0);
+    setStat('questions', (s.questionsCorrect || 0) + '/' + (s.questionsTotal || 0));
+    setStat('gold', s.totalLoot || 0);
+  }
+
+  /**
+   * A level with other things to collect than monsters and gold: they take
+   * their place in the top bar.
+   * @param {Array} goals - [{ id, icon: svg path markup or ICONS key, title, have, want }]
+   */
+  function setGoals(goals) {
     if (!els.stats) return;
-    var total = s.questionsTotal || 0;
-    var correct = s.questionsCorrect || 0;
-    els.stats.querySelector('[data-stat="monsters"]').textContent = s.monstersDefeated || 0;
-    els.stats.querySelector('[data-stat="questions"]').textContent = correct + '/' + total;
-    els.stats.querySelector('[data-stat="gold"]').textContent = s.totalLoot || 0;
+    goals.forEach(function(g, i) {
+      var text = g.have + '/' + g.want;
+      var stat = els.stats.querySelector('[data-stat="' + g.id + '"]');
+      if (!stat) {
+        ['monsters', 'gold'].forEach(function(id) {
+          var old = els.stats.querySelector('[data-stat="' + id + '"]');
+          if (old) old.parentNode.parentNode.removeChild(old.parentNode);
+        });
+        var box = el('span', 'hud-stat hud-goal', ICONS[g.icon] + '<b data-stat="' + g.id + '"></b>');
+        box.title = g.title;
+        els.stats.insertBefore(box, els.stats.children[i] || null);
+        stat = box.querySelector('b');
+      } else if (stat.textContent !== text) {
+        stat.parentNode.classList.remove('gained');
+        void stat.offsetWidth;
+        stat.parentNode.classList.add('gained');
+      }
+      stat.textContent = text;
+      stat.parentNode.classList.toggle('done', g.have >= g.want);
+    });
+  }
+
+  /**
+   * One thing to do here and now, as a button in the dock; null takes it away
+   * @param {Object|null} action - { id, en, pl, onTap }
+   */
+  function setAction(action) {
+    var side = els.root && els.root.querySelector('.hud-dock-side');
+    if (!side) return;
+    if ((action ? action.id : null) === (els.action ? els.action.getAttribute('data-action') : null)) return;
+    if (els.action) { side.removeChild(els.action); els.action = null; }
+    els.root.classList.toggle('has-action', !!action);
+    if (!action) return;
+    var b = el('button', 'hud-action', '<span class="label-en">' + action.en + '</span><span class="label-pl">' + action.pl + '</span>');
+    b.type = 'button';
+    b.setAttribute('data-action', action.id);
+    b.addEventListener('click', action.onTap);
+    side.appendChild(b);
+    els.action = b;
+  }
+
+  /** A level may dress Mr Owl its own way; its picture then stays, whenever the painted ones arrive */
+  function setPortrait(src) {
+    if (!els.portraitImg) return;
+    els.portraitImg.src = src;
+    els.portraitImg.style.objectPosition = '50% 0%';
+    els.ownPortrait = true;
   }
 
   function setName(name) {
@@ -361,7 +423,7 @@ var ProtoHud = (function() {
    * only the HUD portrait uses the cutout.
    */
   function useSpritesInModals() {
-    if (els.portraitImg && hasSprite('knight_owl')) {
+    if (els.portraitImg && !els.ownPortrait && hasSprite('knight_owl')) {
       els.portraitImg.src = spriteUrl('knight_owl');
       els.portraitImg.style.objectPosition = '50% 0%';
     }
@@ -370,7 +432,10 @@ var ProtoHud = (function() {
   return {
     mount: mount,
     updateStats: updateStats,
+    setGoals: setGoals,
+    setAction: setAction,
     setName: setName,
+    setPortrait: setPortrait,
     setRoom: setRoom,
     setRibbon: setRibbon,
     setNote: setNote,

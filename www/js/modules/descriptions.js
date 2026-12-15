@@ -335,6 +335,31 @@ const Descriptions = (function() {
   }
 
   /**
+   * Name of a place in Santa's village, as XmasModel.placeAt gives it
+   * @returns {Object} {en, pl}
+   */
+  function getVillageTitle(place) {
+    const titles = {
+      start: { en: 'Edge of the Village', pl: 'Skraj Wioski' },
+      square: { en: 'Christmas Tree Square', pl: 'Plac z Choinką' },
+      santa: { en: 'Santa\'s House', pl: 'Dom Świętego Mikołaja' },
+      stable: { en: 'Reindeer Stable', pl: 'Stajnia Reniferów' },
+      fort: { en: 'The Elves\' Snow Fort', pl: 'Śnieżny Fort Elfów' },
+      bears: { en: 'Polar Bear Camp', pl: 'Obóz Niedźwiedzi Polarnych' },
+      pier: { en: 'Lake Shore', pl: 'Brzeg Jeziora' },
+      lake: { en: 'Frozen Lake', pl: 'Zamarznięte Jezioro' },
+      lost_husky: { en: 'Forest Clearing', pl: 'Leśna Polana' },
+      bakery: { en: 'The Bakery', pl: 'Piekarnia' },
+      toyshop: { en: 'The Toy Shop', pl: 'Sklep z Zabawkami' },
+      post: { en: 'The Post Office', pl: 'Poczta' },
+      inn: { en: 'The Inn', pl: 'Gospoda' },
+      carpenter: { en: 'The Carpenter\'s Workshop', pl: 'Warsztat Stolarza' },
+      forest: { en: 'Snowy Forest', pl: 'Zaśnieżony Las' }
+    };
+    return titles[place] || titles.forest;
+  }
+
+  /**
    * Generate victory celebration text (bilingual)
    * @param {Object} player - Player object with stats
    * @returns {Object} Victory text {en, pl}
@@ -561,6 +586,7 @@ const Descriptions = (function() {
     generateBossText,
     generateBossRetreatMessage,
     getCemeteryTitle,
+    getVillageTitle,
     generateVictoryText,
     generateNavigationOptions,
     getMrOwlIntro,

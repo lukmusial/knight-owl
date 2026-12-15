@@ -4,6 +4,35 @@ Figures the game was last known good at, and how each was taken. Append a new
 dated section when re-baselining; never overwrite an old one, they are the
 history.
 
+## 2026-12-15 (Santa's village) - first readout of the Christmas level, on a busy Mac (not a baseline)
+
+`npm run test:xmas:perf` (new: GPU headless 1280x800, seed 7) walks Mr Owl
+through the village for 15 s and then drives the sleigh with five huskies,
+timing each part of a frame. It was taken while other jobs held the Mac at
+load 6-7, and headless Chrome then ran far slower than when the sections below
+were measured: `npm run test:cem:perf`, run straight after as a yardstick, gave
+`tickMsPerFrame` 2.42 against 0.027 below (about 90 times slower) and 19 fps.
+A plain JavaScript loop ran three times slower in that Chrome than in node.
+So only the guards and the proportions say anything here.
+
+| figure | village | cemetery, same hour |
+|---|---|---|
+| texture memory (`textureMB`, limit 100) | 95.0 (28 ground chunks are 80 of it) | 64.2 |
+| blend-mode switches a frame (limit 12) | 4.8 | - |
+| draw calls (`?perf=1`) | 10 | - |
+| on-screen chunks left black, pool cut to 6 | 0/94 frames | - |
+| sprites animating while hidden | 0 | - |
+| per frame, ms (avg): flow and models / dog team / animals / tracks / reveal / villagers | 32.4 / 24.3 / 13.9 / 8.2 / 3.8 / 1.8 | tick 2.42, reveal 1.79 |
+| boot to ready, ms (generate / textures / props / villagers / first reveal) | 49 266 (13 039 / 2 200 / 2 708 / 3 385 / 6 578) | - |
+| boot download | 6.9 MB, 146 requests | - |
+
+Scaled by the cemetery's factor, the village's script comes to about 1 ms a
+frame on a quiet machine, the dog team the largest single part of it. The
+generator runs cold at boot, 3-5 s in a page and 0.1 s once warm (0.3 s cold
+in node). To re-measure: `npm run test:xmas:perf` when `uptime` shows a load
+under 2, and on the Android phone (`tools/smoke/cem-device-probe.js --goto
+"https://localhost/isometric.html?name=Probe&action=new&level=christmas&perf=1"`).
+
 ## 2026-10-05 (glow layers) - additive glows gathered out of the props (BASELINE going forward)
 
 The cemetery ran at 10-14 fps in desktop Chrome on this Mac (Intel UHD 630,

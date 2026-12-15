@@ -240,6 +240,23 @@ TestRunner.suite('CemReveal', () => {
     TestRunner.assert(biggest < 0.06, 'leaving the light is gradual: ' + biggest.toFixed(3));
   });
 
+  TestRunner.test('known ground can fade toward the unknown instead of ending sharply', () => {
+    var W = 15, H = 15, seen = new Array(W * H).fill(0);
+    for (var y = 2; y < 13; y++) for (var x = 2; x < 13; x++) seen[y * W + x] = 1;
+    var level = { W: W, H: H, seen: seen, lights: [], cfg: {} };
+    var cfg = Object.assign({}, C, { EDGE: 3.5 });
+    var R = CemReveal.create(level, { cfg: cfg });
+    var row = [1, 2, 3, 4, 5, 6, 7].map(function(x) { return R.peak[7 * W + x]; });
+    TestRunner.assertEqual(row[0], 0, 'unknown ground stays hidden');
+    TestRunner.assertEqual(row[6], 1, 'the middle is fully known');
+    for (var i = 1; i < row.length; i++) {
+      TestRunner.assert(row[i] >= row[i - 1] && row[i] - row[i - 1] < 0.5, 'rises step by step: ' + row.map(function(v) { return v.toFixed(2); }));
+    }
+    TestRunner.assert(row[1] > 0 && row[1] < 0.3, 'and starts faint');
+    TestRunner.assertEqual(CemReveal.create(level, { cfg: C }).peak[7 * W + 2], 1, 'the cemetery keeps its sharp edge');
+    TestRunner.assertEqual(CemReveal.create(level, { cfg: cfg, instant: true }).peak[7 * W + 2], 1, 'and so does reduced motion');
+  });
+
   TestRunner.test('approach eases toward a target by a rate, in either direction', () => {
     TestRunner.assertEqual(CemReveal.approach(0, 1, 2.5, 100), 0.25, 'a tenth of a second at 2.5 per second');
     TestRunner.assertEqual(CemReveal.approach(0.9, 1, 2.5, 100), 1, 'never overshoots');

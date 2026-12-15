@@ -1,0 +1,566 @@
+{
+ "frames": {
+  "side_cheer_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_1": {
+   "frame": {
+    "x": 131,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_2": {
+   "frame": {
+    "x": 262,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_3": {
+   "frame": {
+    "x": 393,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_4": {
+   "frame": {
+    "x": 524,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_5": {
+   "frame": {
+    "x": 655,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_6": {
+   "frame": {
+    "x": 786,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_cheer_7": {
+   "frame": {
+    "x": 0,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_hurt_0": {
+   "frame": {
+    "x": 131,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_hurt_1": {
+   "frame": {
+    "x": 262,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_hurt_2": {
+   "frame": {
+    "x": 393,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_hurt_3": {
+   "frame": {
+    "x": 524,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_hurt_4": {
+   "frame": {
+    "x": 655,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_stand_0": {
+   "frame": {
+    "x": 786,
+    "y": 203,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_stand_1": {
+   "frame": {
+    "x": 0,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_stand_2": {
+   "frame": {
+    "x": 131,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_stand_3": {
+   "frame": {
+    "x": 262,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_stand_4": {
+   "frame": {
+    "x": 393,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_stand_5": {
+   "frame": {
+    "x": 524,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_0": {
+   "frame": {
+    "x": 655,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_1": {
+   "frame": {
+    "x": 786,
+    "y": 406,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_2": {
+   "frame": {
+    "x": 0,
+    "y": 609,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_3": {
+   "frame": {
+    "x": 131,
+    "y": 609,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_4": {
+   "frame": {
+    "x": 262,
+    "y": 609,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_5": {
+   "frame": {
+    "x": 393,
+    "y": 609,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_6": {
+   "frame": {
+    "x": 524,
+    "y": 609,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  },
+  "side_throw_7": {
+   "frame": {
+    "x": 655,
+    "y": 609,
+    "w": 131,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 131,
+    "h": 203
+   },
+   "sourceSize": {
+    "w": 131,
+    "h": 203
+   }
+  }
+ },
+ "meta": {
+  "image": "snow_elf.png",
+  "size": {
+   "w": 917,
+   "h": 812
+  },
+  "scale": "1",
+  "pivot": {
+   "x": 0.3893,
+   "y": 0.9571
+  },
+  "figureHeight": 196,
+  "clips": {
+   "stand": 6,
+   "throw": 8,
+   "hurt": 5,
+   "cheer": 8
+  },
+  "facings": [
+   "side"
+  ]
+ }
+}

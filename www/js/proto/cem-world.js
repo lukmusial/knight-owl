@@ -38,7 +38,7 @@ var CemWorld = (function() {
 
   /**
    * @param {Phaser.Scene} scene
-   * @param {Object} level - CemModel level
+   * @param {Object} level - a CemModel or XmasModel level
    * @returns {Object} the world API used by the scene
    */
   function attach(scene, level) {
@@ -145,7 +145,7 @@ var CemWorld = (function() {
       var out = [];
       for (var gy = r.cy * CHUNK; gy < Math.min(H, (r.cy + 1) * CHUNK); gy++) {
         for (var gx = r.cx * CHUNK; gx < Math.min(W, (r.cx + 1) * CHUNK); gx++) {
-          out.push(CemModel.index(level, gx, gy));
+          out.push(GridKit.index(level, gx, gy));
         }
       }
       return out;
@@ -242,6 +242,15 @@ var CemWorld = (function() {
       obj.cemCell = c;
       obj.visible = obj.cemShown !== false && c.shown;
       return obj;
+    }
+
+    /** A prop taken away for good, or to be moved about by its scene: no longer culled, or shown, with a cell */
+    function dropProp(obj) {
+      var c = obj.cemCell;
+      if (!c) return;
+      var k = c.objs.indexOf(obj);
+      if (k !== -1) c.objs.splice(k, 1);
+      obj.cemCell = null;
     }
 
     /** Owl and monsters hop between bands as they walk */
@@ -401,6 +410,7 @@ var CemWorld = (function() {
       chunkIndexOf: chunkIndexOf,
       addProp: addProp,
       moveProp: moveProp,
+      dropProp: dropProp,
       placeDynamic: placeDynamic,
       removeDynamic: removeDynamic,
       setPropShown: setPropShown,

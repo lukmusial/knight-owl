@@ -19,7 +19,9 @@
  * The camera plays no part: a pan or a zoom out shows nothing he has not
  * walked near, and ground beyond OUTER that he has never approached stays
  * dark. Lantern-lit tiles (within VIS_LANTERN of a lamp post) are at 1 from the
- * start, as are tiles a save says he has seen. For things that move between
+ * start, as are tiles a save says he has seen; a level whose surroundings are
+ * pale rather than black can have the edge of that ground fade over `EDGE`
+ * tiles instead, so it does not end in a saw of bright diamonds. For things that move between
  * tiles (the monsters) `pointFactor` gives the same curve from a float
  * position, with the lantern light falling off continuously past its disc.
  *
@@ -35,6 +37,7 @@ var CemReveal = (function() {
     ALPHA_FULL_AT: 0.6,  // the factor at which a prop is fully opaque; the tint keeps warming past it
     LIT_FROM: 0.25,      // the factor from which a prop's tint warms from the remembered blue to lantern light
     LAMP_FADE: 2,        // tiles past VIS_LANTERN over which a lantern's light fades for things that move through it
+    EDGE: 0,             // tiles over which ground known from the start fades toward what is not known (0: it ends sharply)
     EPS: 1 / 128         // a change of the live factor smaller than this is not applied to sprites
   };
 
@@ -113,7 +116,30 @@ var CemReveal = (function() {
     for (var i = 0; i < n; i++) {
       if (st.lamp[i] || seen[i]) st.peak[i] = 1;
     }
+    if (cfg.EDGE > 0 && !st.instant) fadeEdge(st, cfg.EDGE);
     return st;
+  }
+
+  /** Lower the peak of known ground by how near it lies to ground that is not known */
+  function fadeEdge(st, edge) {
+    var r = Math.ceil(edge), known = st.peak.slice();
+    for (var gy = 0; gy < st.H; gy++) {
+      for (var gx = 0; gx < st.W; gx++) {
+        var idx = gy * st.W + gx;
+        if (!known[idx]) continue;
+        var best = edge * edge;
+        for (var dy = -r; dy <= r; dy++) {
+          for (var dx = -r; dx <= r; dx++) {
+            var d2 = dx * dx + dy * dy;
+            if (d2 >= best) continue;
+            var x = gx + dx, y = gy + dy;
+            if (x < 0 || y < 0 || x >= st.W || y >= st.H) continue;
+            if (!known[y * st.W + x]) best = d2;
+          }
+        }
+        st.peak[idx] = smoothstep(Math.sqrt(best) / edge);
+      }
+    }
   }
 
   /** Quantise a live factor in instant mode: dark, remembered, lit */

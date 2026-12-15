@@ -32,9 +32,12 @@ body.proto .direction-bar {
 
 .toast {
   z-index: 1200;
+  box-sizing: border-box;
+  width: max-content;                  /* left: 50% alone leaves it half the screen */
+  max-width: min(560px, calc(100vw - 24px));
 }
 
-/* --- Level picker (dungeon / Halloween cemetery) --- */
+/* --- Level picker (dungeon / Halloween cemetery / Santa's village) --- */
 .iso-level-picker {
   position: fixed;
   inset: 0;
@@ -86,6 +89,7 @@ body.proto .direction-bar {
 }
 .iso-level-art.dungeon { background: #1d2130 url('../assets/proto/iso/pick-dungeon.jpg') center / cover no-repeat; }
 .iso-level-art.cemetery { background: #131a2c url('../assets/proto/iso/pick-cemetery.jpg') center / cover no-repeat; }
+.iso-level-art.christmas { background: #a7b9e2 url('../assets/proto/iso/pick-christmas.jpg') center / cover no-repeat; }
 .iso-level-name { font-family: var(--hud-serif, Georgia, serif); font-size: 1.1rem; color: var(--hud-gold-bright, #f1d27a); }
 .iso-level-name small { display: block; font-size: 0.8rem; font-style: italic; color: var(--hud-parchment, #e8d9b0); opacity: 0.85; }
 .iso-level-desc { font-size: 0.85rem; line-height: 1.3; }
@@ -116,6 +120,34 @@ body.proto .direction-bar {
   30% { transform: scale(1.5); box-shadow: 0 0 12px rgba(241, 210, 122, 0.9); }
   100% { transform: scale(1); }
 }
+
+/* --- What a level wants collected, in the top bar --- */
+.hud-goal.gained { animation: hud-key-pop 1.2s ease; }
+.hud-goal.done b { color: #8df08a; }
+
+/* --- Something to do here and now: on and off the sleigh --- */
+.hud-action {
+  align-self: flex-start;
+  min-width: 150px;
+  min-height: 48px;
+  padding: 6px 18px;
+  border: 2px solid #f1d27a;
+  border-radius: 10px;
+  background: linear-gradient(#b3262c, #7d151b);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #fff6da;
+  font-family: var(--hud-font-title);
+  font-size: 1rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px #000;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hud-action .label-en, .hud-action .label-pl { display: block; }
+.hud-action .label-pl { font-size: 0.85rem; font-style: italic; color: #ffe08a; }
+.hud-action:active { transform: translateY(1px); }
+.has-action .hud-dock-note { display: none; }
+
 body.level-cemetery .hud-dock.has-loot .hud-dock-note { display: none; }
 
 /* --- Thumb-stick (cemetery): drag the knob and Mr Owl walks that way --- */
@@ -152,8 +184,8 @@ body.level-cemetery .hud-dock.has-loot .hud-dock-note { display: none; }
 }
 .hud-stick.active .hud-stick-knob { transition: none; box-shadow: 0 0 12px rgba(241, 210, 122, 0.7), inset 0 0 0 2px rgba(255, 240, 200, 0.4); }
 .hud-stick.disabled { opacity: 0.4; pointer-events: none; }
-/* the cemetery steers with the stick, so the compass cross stays out of the way */
-body.proto.level-cemetery #direction-bar { display: none !important; }
+/* the outdoor levels steer with the stick, so the compass cross stays out of the way */
+body.proto.level-outdoor #direction-bar { display: none !important; }
 @media (orientation: landscape) and (max-height: 520px) {
   .hud-stick { width: 92px; height: 92px; }
   .hud-stick-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
@@ -166,4 +198,139 @@ body.proto.level-cemetery #direction-bar { display: none !important; }
   max-height: 120px;
   display: block;
   image-rendering: auto;
+}
+
+/* --- Santa's village: what a character asks, and Santa's letter --- */
+.xmas-card { text-align: center; max-width: 560px; }
+.xmas-speech { margin: 8px 0 12px; }
+.xmas-ask-en { font-size: 1.08rem; line-height: 1.4; margin: 0 0 6px; }
+.xmas-ask-pl { font-size: 1rem; line-height: 1.4; font-style: italic; opacity: 0.85; margin: 0 0 8px; }
+.xmas-actions { display: flex; gap: 12px; justify-content: center; }
+.xmas-actions .btn { flex: 0 1 210px; min-width: min-content; min-height: 52px; margin: 0; }
+body.proto .modal .xmas-paper {
+  background: linear-gradient(170deg, #fdf6e0, #f1dfb4);
+  border: 0;
+  border-image: none;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #c9a86a, 0 18px 50px rgba(20, 30, 70, 0.6);
+  color: #4a2c16;
+  text-align: left;
+  padding: 26px 28px 22px;
+}
+.xmas-paper h2 { text-align: center; color: #a3262b; margin: 0 0 14px; font-size: 1.45rem; text-shadow: none; }
+.xmas-paper p { margin: 0 0 10px; line-height: 1.35; }
+body.proto .xmas-paper .label-en, body.proto .xmas-paper .label-pl { display: block; color: inherit; text-shadow: none; }
+body.proto .xmas-paper .label-pl { font-style: italic; opacity: 0.75; font-size: 0.92em; }
+.xmas-paper .xmas-sign { text-align: right; font-size: 1.2rem; color: #a3262b; }
+body.proto .modal-content.xmas-paper .btn { background-color: transparent; box-shadow: none; border-color: transparent; }
+body.proto .modal-content .xmas-actions .btn { white-space: nowrap; letter-spacing: 0; }
+body.proto .result-explanation:empty { display: none; }
+/* a red name is an enemy's */
+body.proto .modal.friendly #monster-name .monster-name-en { color: var(--hud-gold-bright, #f1d27a); }
+body.proto .modal.friendly #monster-name .monster-name-pl { color: var(--hud-gold, #e8b64a); }
+@media (max-width: 480px) { body.proto .modal-content .xmas-actions .btn { font-size: 0.92rem; } }
+/* the big map's marks */
+.cem-map-dot.asks { background: #ffd25a; box-shadow: 0 0 0 1.5px #c62828; }
+.cem-map-dot.thanked { background: #7fa8d8; box-shadow: 0 0 0 1.5px #ffffff; }
+.cem-map-dot.gift { background: #d8343f; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffd97a; }
+.cem-map-dot.santa { background: #a3262b; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffffff; }
+.cem-map-dot.sleigh { background: #8a5a2b; border-radius: 2px; box-shadow: 0 0 0 1.5px #ffe08a; }
+.cem-map-dot.owl-red { background: #c62828; box-shadow: 0 0 0 2px #ffffff; }
+
+/* --- Santa's village: the snowball fight and the duel (XmasArena) --- */
+#xmas-arena {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: #16245a;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+#xmas-arena.ready { opacity: 1; }
+/* as much of the picture as a narrow screen can show without losing the fighters: 820 of its 1280 units across */
+.arena-stage { position: relative; flex: 1 1 auto; min-height: 0; max-height: 87.8vw; overflow: hidden; }
+.arena-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.arena-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 212px;
+  padding: 14px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-style: solid;
+  border-width: 14px;
+  border-image: var(--rpg-frame) 16 / 14px round;
+  background: #3a2417 var(--rpg-wood) repeat;
+  background-size: 256px 256px;
+  color: var(--hud-parchment, #f4e8cd);
+  text-align: center;
+}
+.arena-question { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; min-height: 62px; }
+.arena-question p { margin: 0; text-shadow: 0 1px 2px #000; }
+.arena-prompt { font-size: 1.3rem; font-weight: bold; }
+.arena-sentence { flex-basis: 100%; font-size: 1.25rem; color: var(--hud-gold-bright, #f1d27a); }
+.arena-hint { flex-basis: 100%; font-size: 1rem; font-style: italic; opacity: 0.9; }
+.arena-line .label-en, .arena-line .label-pl { display: block; font-size: 1.35rem; }
+.arena-line .label-pl { font-style: italic; color: var(--hud-gold, #e8b64a); }
+.arena-answers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 1100px; width: 100%; margin: 0 auto; min-height: 54px; }
+.arena-answers .answer-row { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; }
+body.proto .arena-answers .answer-btn { flex: 1 1 auto; min-width: 0; min-height: 54px; margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.arena-answers.answered .answer-btn { pointer-events: none; }
+.arena-score { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; display: flex; align-items: center; gap: 14px; pointer-events: none; }
+.arena-score > span { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 18px; background: rgba(14, 22, 60, 0.66); color: #fff; font-family: var(--hud-font-title); }
+.arena-score b { font-size: 1.2rem; }
+.arena-score .label-pl { font-style: italic; opacity: 0.8; }
+.arena-score i { display: block; width: 24px; height: 24px; background: center / contain no-repeat; transition: opacity 0.3s, transform 0.3s; }
+.arena-score i.gone { opacity: 0.45; transform: scale(0.85); filter: grayscale(1); }
+.arena-score i.heart { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C5 15.5 2 12 2 8a5 5 0 0 1 10-1.6A5 5 0 0 1 22 8c0 4-3 7.5-10 13z' fill='%23e8283c' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E"); }
+.arena-score i.ball { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 36% 32%, #fff 45%, #b9c9ef); }
+.arena-score i.ball.hit { background: #3fa657; box-shadow: 0 0 0 2px #fff; }
+.arena-score i.ball.missed { background: transparent; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
+.arena-score i.cane { width: 26px; height: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 32' fill='none' stroke-linecap='round'%3E%3Cpath d='M9 29V11a6 6 0 0 1 12 0v2' stroke='%23fff' stroke-width='7'/%3E%3Cpath d='M9 29V11a6 6 0 0 1 12 0v2' stroke='%23e8283c' stroke-width='5' stroke-dasharray='3.4 4' stroke-linecap='butt'/%3E%3C/svg%3E"); }
+.arena-leave {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 22px;
+  background: rgba(14, 22, 60, 0.66);
+  color: #fff;
+  font-family: var(--hud-font-title);
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.arena-leave .label-en, .arena-leave .label-pl { display: block; line-height: 1.15; }
+.arena-leave .label-pl { font-style: italic; opacity: 0.8; font-size: 0.85em; }
+.arena-says { position: absolute; inset: 0; pointer-events: none; }
+.arena-say {
+  position: absolute;
+  max-width: min(330px, 74%);
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: #fffdf5;
+  color: #2c2140;
+  box-shadow: 0 3px 12px rgba(10, 16, 50, 0.45);
+  font-size: 1.02rem;
+  line-height: 1.25;
+  text-align: center;
+}
+.arena-say::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -9px; margin-left: -9px; border: solid transparent; border-width: 10px 9px 0; border-top-color: #fffdf5; }
+.arena-say .label-en, .arena-say .label-pl { display: block; color: inherit; text-shadow: none; }
+.arena-say .label-pl { font-style: italic; color: #a3262b; font-size: 0.95em; }
+@media (max-width: 640px) {
+  .arena-stage { flex: 0 0 auto; height: 87.8vw; max-height: 48vh; }
+  .arena-bar { flex: 1 1 auto; justify-content: space-evenly; padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .arena-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+  /* room kept for the longest explanation, so that the answers do not jump when it appears */
+  .arena-question { align-content: center; min-height: min(168px, 24vh); }
+  body.proto .arena-answers .answer-btn { min-height: min(84px, 11vh); font-size: 1.15rem; border-width: 0 14px; }
+  .arena-prompt { font-size: 1.25rem; }
+  .arena-say { font-size: 0.9rem; padding: 7px 11px; }
+  .arena-score { gap: 6px; }
+  .arena-score .label-en, .arena-score .label-pl { display: none; }
 }

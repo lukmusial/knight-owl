@@ -7,7 +7,7 @@
 The encounter card used to show the monster's own illustration with the
 character inpainted out, which left a scar where it had stood. Instead the
 card now stands the monster in an empty painted room: a handful of backdrops
-per level theme (dungeon, cemetery), with a matching scene per kind of
+per level theme (dungeon, cemetery, Santa's village), with a matching scene per kind of
 monster (a hoard for the dragon, a throne hall for the dark knight).
 
 Writes www/assets/proto/backdrops/<scene>_<n>.jpg at 800x600, the card's
@@ -41,8 +41,16 @@ SCENES = {
     'cemetery_gate': 'an empty wrought iron cemetery gate at night, stone pillars, dead trees, glowing lanterns',
     'cemetery_chapel': 'an empty ruined chapel at night, broken stained glass windows, moonlight through the roof, fallen stones',
     'cemetery_pumpkins': 'an empty pumpkin patch at night beside a graveyard fence, carved glowing jack-o-lanterns, hay bales, a full moon',
+    'village_square': 'an empty snowy village square at blue dusk, log cabins with warm lit windows, a big decorated Christmas tree to one side, string lights, trodden snow, nobody about, unsigned',
+    'village_lake': 'an empty wide frozen lake at blue dusk, pale ice dusted with snow, snow-covered fir trees on the far bank, one warm lantern, soft haze',
+    'village_stable': 'the empty inside of a cosy old wooden barn, straw on the floor, coiled ropes and little bells on the wall, warm lanterns, snow seen through the open door, nobody there',
+    'village_camp': 'an empty campsite in a snowy forest clearing at blue dusk, a small campfire to one side, log seats, big snow-covered fir trees, gentle snowfall',
+    'village_workshop': 'the empty inside of a cosy toy workshop in a log cabin, a workbench with wooden toys along the wall, shelves of ribbons and wrapped presents, a fireplace, warm light',
 }
 VARIANTS = 2
+# the model scribbles a made-up signature in the lower right corner of these: cut it off
+SCRIBBLED = ('village_square', 'village_stable')
+TRIM = 0.93
 
 
 def seed_for(n):
@@ -100,7 +108,10 @@ def main():
                 for retry in range(3):
                     try:
                         path = call_space(sp, prompt, seed, steps, 1024, 768)
-                        img = Image.open(path).convert('RGB').resize((800, 600), Image.LANCZOS)
+                        img = Image.open(path).convert('RGB')
+                        if name in SCRIBBLED:
+                            img = img.crop((0, 0, int(img.width * TRIM), int(img.height * TRIM)))
+                        img = img.resize((800, 600), Image.LANCZOS)
                         img.save(out, quality=86, optimize=True)
                         print(os.path.basename(out), 'ok %.0fs via %s' % (time.time() - t0, sp), flush=True)
                         done = True

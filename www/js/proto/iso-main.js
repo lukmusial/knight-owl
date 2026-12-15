@@ -3,9 +3,9 @@
  * Bootstrap and game flow for the isometric prototype page. Mirrors the
  * encounter flow of js/main.js (enterRoom, combat, matching, treasure,
  * dragon victory) with ProtoSession handling saves and profiles.
- * Two levels: the dungeon (this file) and the Halloween cemetery
- * (cem-main.js); a picker before the run chooses, a continued save keeps
- * its own level.
+ * Three levels: the dungeon (this file), the Halloween cemetery (cem-main.js)
+ * and Santa's village (xmas-main.js); a picker before the run chooses, a
+ * continued save keeps its own level.
  */
 
 var ProtoIso = (function() {
@@ -46,6 +46,13 @@ var ProtoIso = (function() {
       '<button type="button" class="hud-btn rpg-arrow dir-btn dir-south" data-direction="South" disabled aria-label="South">&#x2193;</button>' +
     '</div>' +
     '<div id="cem-stick" class="hud-stick" hidden aria-label="Walk"><div class="hud-stick-knob"></div></div>';
+
+  /** The flow of a level played outdoors with the thumb-stick; null for the dungeon */
+  function outdoorFlow(levelId) {
+    if (levelId === 'cemetery') return ProtoCem;
+    if (levelId === 'christmas') return ProtoXmas;
+    return null;
+  }
 
   // ---------------------------------------------------------------------------
   // Boot
@@ -96,7 +103,7 @@ var ProtoIso = (function() {
       try { InputAdapter.setInputEnabled('touch', false); } catch (e) { /* ignore */ }
       InputAdapter.on('navigate', function(data) {
         if (!data || !data.direction) return;
-        if (currentLevel === 'cemetery') ProtoCem.handleDirection(data.direction);
+        if (outdoorFlow(currentLevel)) outdoorFlow(currentLevel).handleDirection(data.direction);
         else handleDirectionNavigation(data.direction);
       });
     }
@@ -104,11 +111,12 @@ var ProtoIso = (function() {
     Questions.init();
     chooseLevel(function(levelId) {
       currentLevel = levelId;
-      if (levelId === 'cemetery' && typeof ProtoCem !== 'undefined' && typeof CemModel !== 'undefined') {
-        session = ProtoSession.begin('Explorer', { level: 'cemetery', levels: ['dungeon', 'cemetery'] });
-        if (session.level === 'cemetery') {
-          document.body.classList.add('level-cemetery');
-          game = ProtoCem.start(session, { onGame: function(g) { attachLifecycle(g); } });
+      if (outdoorFlow(levelId)) {
+        session = ProtoSession.begin('Explorer', { level: levelId, levels: ['dungeon', levelId] });
+        if (session.unsupportedLevel) { handOver(session); return; }
+        if (session.level === levelId) {
+          document.body.classList.add('level-outdoor', 'level-' + levelId);
+          game = outdoorFlow(levelId).start(session, { onGame: function(g) { attachLifecycle(g); } });
           watchViewport();
           return;
         }
@@ -120,6 +128,16 @@ var ProtoIso = (function() {
       if (typeof MonsterStage !== 'undefined') MonsterStage.setTheme('dungeon');
       startDungeon();
     });
+  }
+
+  /**
+   * The save asked to continue belongs to another level than the one this
+   * launch named. Playing on would autosave a dungeon run over it. A site
+   * locked to one level sends the player back to its start page, which says
+   * whose adventure that is; otherwise the save's own level is opened.
+   */
+  function handOver(session) {
+    window.location.href = ProtoSession.handOverUrl(session.name, session.unsupportedLevel);
   }
 
   /**
@@ -150,6 +168,11 @@ var ProtoIso = (function() {
             '<span class="iso-level-art cemetery"></span>' +
             '<span class="iso-level-name">Halloween Cemetery<small>Cmentarz na Halloween</small></span>' +
             '<span class="iso-level-desc"><span class="label-en">Moonlit paths, four tombs, the Grim Reaper.</span><span class="label-pl">Ścieżki w blasku księżyca, cztery grobowce, Ponury Żniwiarz.</span></span>' +
+          '</button>' +
+          '<button type="button" class="iso-level-card" data-level="christmas">' +
+            '<span class="iso-level-art christmas"></span>' +
+            '<span class="iso-level-name">Santa\'s Village<small>Wioska Świętego Mikołaja</small></span>' +
+            '<span class="iso-level-desc"><span class="label-en">Lost presents, huskies and naughty elves in the snow.</span><span class="label-pl">Zgubione prezenty, husky i psotne elfy na śniegu.</span></span>' +
           '</button>' +
         '</div>' +
       '</div>';

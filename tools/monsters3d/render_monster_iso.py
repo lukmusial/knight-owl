@@ -21,12 +21,24 @@ sheet actually needs, which is what keeps the bigger card sheets affordable:
 the card idles in every facing but only attacks and is hit facing the player,
 and only walks away with its back turned.
 
+A .blend instead of a .glb is a model with a skeleton (the husky,
+tools/christmas3d/husky.py): an empty called `body` one unit tall, whose
+`clip_<name>` properties say which action plays in which clip. The motion
+tables then only add to what the skeleton does.
+
+--smooth hides the facets of a generated mesh, --drop-loose N leaves out the
+bits of it that are not joined to anything and have fewer than N vertices.
+
+Three more clips can be asked for with --clips: cheer (two hops), sad (the
+head goes down) and tug (leaning back on a strap), and run for a model with an
+action for it.
+
 Writes <facing>_<clip>_<n>.png plus pivot.json for tools/owl3d/pack_sprites.py.
 Eight screen directions are covered by five rendered facings: down, down_right,
 right, up_right and up. The other three are those mirrored at runtime.
 """
 import bpy, sys, os, json, math
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -54,55 +66,127 @@ if opt('--clip-facings'):
         name, _, which = part.partition(':')
         CLIP_FACINGS[name] = None if which in ('', '*', 'all') else which.split('+')
 CLIPS = {'idle': 6, 'walk': 8, 'attack': 6, 'hit': 4}
+EXTRA_CLIPS = {'cheer': 8, 'sad': 4, 'tug': 6, 'run': 8}
 only = opt('--clips')
 if only:
     keep = only.split(',')
-    CLIPS = dict((k, v) for k, v in CLIPS.items() if k in keep)
+    CLIPS = dict((k, v) for k, v in list(CLIPS.items()) + list(EXTRA_CLIPS.items()) if k in keep)
+SMOOTH = '--smooth' in argv
+DROP_LOOSE = int(opt('--drop-loose', 0))
+RIGGED = SRC.endswith('.blend')
 os.makedirs(OUT, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+if RIGGED:
+    bpy.ops.wm.open_mainfile(filepath=os.path.abspath(SRC))
 scene = bpy.context.scene
 
-# --- import and normalise: height 1, feet at z = 0, centred on the origin ---
-bpy.ops.import_scene.gltf(filepath=SRC)
-meshes = [o for o in bpy.context.view_layer.objects if o.type == 'MESH']
-for o in meshes:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = meshes[0]
-bpy.ops.object.select_all(action='DESELECT')
-for o in meshes:
-    o.select_set(True)
-bpy.ops.object.join()
-body = bpy.context.view_layer.objects.active
-# The glTF importer leaves objects in quaternion rotation mode, where writing
-# rotation_euler is silently ignored: every turn and lean below depends on this.
-body.rotation_mode = 'XYZ'
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-lo = Vector((1e9, 1e9, 1e9))
-hi = Vector((-1e9, -1e9, -1e9))
-for c in body.bound_box:
-    w = body.matrix_world @ Vector(c)
-    lo = Vector((min(lo.x, w.x), min(lo.y, w.y), min(lo.z, w.z)))
-    hi = Vector((max(hi.x, w.x), max(hi.y, w.y), max(hi.z, w.z)))
-height = max(1e-4, hi.z - lo.z)
-k = 1.0 / height
-body.scale = (k, k, k)
-bpy.context.view_layer.update()
-bpy.ops.object.transform_apply(scale=True)
-lo2 = Vector((1e9, 1e9, 1e9))
-hi2 = Vector((-1e9, -1e9, -1e9))
-for c in body.bound_box:
-    w = body.matrix_world @ Vector(c)
-    lo2 = Vector((min(lo2.x, w.x), min(lo2.y, w.y), min(lo2.z, w.z)))
-    hi2 = Vector((max(hi2.x, w.x), max(hi2.y, w.y), max(hi2.z, w.z)))
-body.location = (-(lo2.x + hi2.x) / 2, -(lo2.y + hi2.y) / 2, -lo2.z)
-bpy.context.view_layer.update()
-bpy.ops.object.transform_apply(location=True)
+def clean(mesh):
+    """The small repairs a generated mesh may need (--smooth, --drop-loose)"""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    # the importer splits vertices along texture seams: weld copies to see what is joined to what
+    if DROP_LOOSE:
+        weld = bmesh.ops.find_doubles(bm, verts=bm.verts, dist=1e-5)['targetmap']
+        joined = {}
+        for v in bm.verts:
+            joined.setdefault(weld.get(v, v), []).append(v)
+        left = set(bm.verts)
+        for seed in list(bm.verts):
+            if seed not in left:
+                continue
+            left.discard(seed)
+            piece, todo = [seed], [seed]
+            while todo:
+                v = todo.pop()
+                near = [e.other_vert(v) for e in v.link_edges] + joined[weld.get(v, v)]
+                for w in near:
+                    if w in left:
+                        left.discard(w)
+                        piece.append(w)
+                        todo.append(w)
+            if len(piece) < DROP_LOOSE:
+                print('dropped a loose piece of %d vertices' % len(piece), flush=True)
+                bmesh.ops.delete(bm, geom=piece, context='VERTS')
+    bm.to_mesh(mesh)
+    bm.free()
+    if SMOOTH:
+        for p in mesh.polygons:
+            p.use_smooth = True
+        if mesh.has_custom_normals:
+            # averaged across the seams, so no line shows where the texture is cut
+            at = {}
+            for v in mesh.vertices:
+                key = tuple(round(c, 5) for c in v.co)
+                at[key] = at.get(key, Vector()) + v.normal
+            mesh.normals_split_custom_set_from_vertices([at[tuple(round(c, 5) for c in v.co)].normalized() for v in mesh.vertices])
+
+
+if RIGGED:
+    body = bpy.data.objects['body']
+    body.rotation_mode = 'XYZ'
+else:
+    # --- import and normalise: height 1, feet at z = 0, centred on the origin ---
+    bpy.ops.import_scene.gltf(filepath=SRC)
+    meshes = [o for o in bpy.context.view_layer.objects if o.type == 'MESH']
+    for o in meshes:
+        o.select_set(True)
+    # what is joined keeps the texture mapping of the active one: not a plain-coloured part's, which has none
+    bpy.context.view_layer.objects.active = next((m for m in meshes if m.data.uv_layers), meshes[0])
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in meshes:
+        o.select_set(True)
+    bpy.ops.object.join()
+    body = bpy.context.view_layer.objects.active
+    if SMOOTH or DROP_LOOSE:
+        clean(body.data)
+    # The glTF importer leaves objects in quaternion rotation mode, where writing
+    # rotation_euler is silently ignored: every turn and lean below depends on this.
+    body.rotation_mode = 'XYZ'
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    lo = Vector((1e9, 1e9, 1e9))
+    hi = Vector((-1e9, -1e9, -1e9))
+    for c in body.bound_box:
+        w = body.matrix_world @ Vector(c)
+        lo = Vector((min(lo.x, w.x), min(lo.y, w.y), min(lo.z, w.z)))
+        hi = Vector((max(hi.x, w.x), max(hi.y, w.y), max(hi.z, w.z)))
+    height = max(1e-4, hi.z - lo.z)
+    k = 1.0 / height
+    body.scale = (k, k, k)
+    bpy.context.view_layer.update()
+    bpy.ops.object.transform_apply(scale=True)
+    lo2 = Vector((1e9, 1e9, 1e9))
+    hi2 = Vector((-1e9, -1e9, -1e9))
+    for c in body.bound_box:
+        w = body.matrix_world @ Vector(c)
+        lo2 = Vector((min(lo2.x, w.x), min(lo2.y, w.y), min(lo2.z, w.z)))
+        hi2 = Vector((max(hi2.x, w.x), max(hi2.y, w.y), max(hi2.z, w.z)))
+    body.location = (-(lo2.x + hi2.x) / 2, -(lo2.y + hi2.y) / 2, -lo2.z)
+    bpy.context.view_layer.update()
+    bpy.ops.object.transform_apply(location=True)
+
+
+def play(clip):
+    """A rigged model: the action that goes with a clip (its idle, when it has none of its own)"""
+    name = body.get('clip_' + clip) or body['clip_idle']
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    act = bpy.data.actions[name]
+    if rig.animation_data.action is not act:
+        # an action only moves the bones it has keys for: put the rest back first
+        for pb in rig.pose.bones:
+            pb.matrix_basis = Matrix.Identity(4)
+    rig.animation_data.action = act
+    if hasattr(rig.animation_data, 'action_slot') and act.slots:
+        rig.animation_data.action_slot = act.slots[0]
+    return act.frame_range
+
 
 # a soft bend for robes and tails (the reaper, the spectres)
 bend = None
-if MOTION in ('glide', 'hover'):
+if MOTION in ('glide', 'hover') and not RIGGED:
     vg = body.vertex_groups.new(name='lower')
     idx = [v.index for v in body.data.vertices if v.co.z < 0.6]
     vg.add(idx, 1.0, 'REPLACE')
@@ -112,7 +196,7 @@ if MOTION in ('glide', 'hover'):
     bend.vertex_group = 'lower'
     bend.angle = 0
 
-for m in body.data.materials:
+for m in ([] if RIGGED else body.data.materials):
     if m and m.use_nodes:
         b = m.node_tree.nodes.get('Principled BSDF')
         if b:
@@ -120,7 +204,13 @@ for m in body.data.materials:
             b.inputs['Roughness'].default_value = 0.7
 
 # --- render settings: the owl's look ---------------------------------------
-scene.render.engine = 'CYCLES' if ENGINE == 'cycles' else 'BLENDER_EEVEE_NEXT'
+if ENGINE == 'cycles':
+    scene.render.engine = 'CYCLES'
+else:
+    try:
+        scene.render.engine = 'BLENDER_EEVEE'           # Blender 5
+    except TypeError:
+        scene.render.engine = 'BLENDER_EEVEE_NEXT'      # Blender 4.2 to 4.5
 if ENGINE == 'cycles':
     scene.cycles.device = 'CPU'
     scene.cycles.samples = SAMPLES
@@ -175,8 +265,8 @@ cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
 bpy.context.view_layer.update()
 lo3 = Vector((1e9, 1e9, 1e9))
 hi3 = Vector((-1e9, -1e9, -1e9))
-for c in body.bound_box:
-    w = body.matrix_world @ Vector(c)
+corners = [o.matrix_world @ Vector(c) for o in ([o for o in bpy.data.objects if o.type == 'MESH'] if RIGGED else [body]) for c in o.bound_box]
+for w in corners:
     lo3 = Vector((min(lo3.x, w.x), min(lo3.y, w.y), min(lo3.z, w.z)))
     hi3 = Vector((max(hi3.x, w.x), max(hi3.y, w.y), max(hi3.z, w.z)))
 radius = max(abs(lo3.x), abs(hi3.x), abs(lo3.y), abs(hi3.y))
@@ -201,6 +291,10 @@ if used * MOTION_ROOM > 1.0:
 
 # --- motion tables ----------------------------------------------------------
 TAU = math.pi * 2
+
+
+def count_of(clip):
+    return CLIPS[clip]
 
 
 def pose(motion, clip, u):
@@ -248,6 +342,16 @@ def pose(motion, clip, u):
         ang = math.radians(10 if walking else 6) * s
         if walking:
             rot[0] = math.radians(-3)
+    elif motion == 'stand':
+        # at ease: breathing, and the weight going slowly from foot to foot
+        scl[2] = 1 + 0.014 * s
+        scl[0] = scl[1] = 1 - 0.006 * s
+        rot[1] = math.radians(1.6) * math.sin(TAU * u)
+        if walking:
+            rot[1] = math.radians(6) * s
+            loc[2] = 0.025 * abs(s)
+    elif motion == 'none':
+        pass
     else:   # shamble
         rot[1] = math.radians(6 if walking else 2) * s
         rot[2] = math.radians(4) * s2 if walking else 0
@@ -255,6 +359,27 @@ def pose(motion, clip, u):
         loc[2] = 0.03 * abs(s) if walking else 0
         if walking:
             rot[0] = math.radians(-4)
+
+    if clip == 'cheer':
+        # two hops, each with a crouch before it and a squash on landing
+        t = (u * 2) % 1.0
+        up = math.sin(math.pi * min(1.0, max(0.0, (t - 0.2) / 0.6)))
+        low = max(0.0, 1 - t / 0.2) if t < 0.2 else max(0.0, (t - 0.8) / 0.2)
+        loc[2] = 0.16 * up
+        scl[2] = 1 + 0.07 * up - 0.1 * low
+        scl[0] = scl[1] = 1 - 0.035 * up + 0.05 * low
+        rot = [0.0, math.radians(5) * math.sin(TAU * u), 0.0]
+    elif clip == 'sad':
+        # the head goes down, ending there (the game plays it backwards to come up again)
+        t = u * count_of(clip) / max(1, count_of(clip) - 1)
+        rot = [math.radians(-9) * t, 0.0, math.radians(4) * math.sin(TAU * t)]
+        scl = [1 + 0.03 * t, 1 + 0.03 * t, 1 - 0.07 * t]
+    elif clip == 'tug':
+        # leaning back on the strap, with a jerk every turn of the loop
+        jerk = max(0.0, math.sin(TAU * u)) ** 2
+        rot = [math.radians(9 + 7 * jerk), math.radians(2.5) * math.sin(TAU * u * 2), 0.0]
+        loc = [0.0, 0.05 * jerk, 0.0]
+        scl = [1.0, 1.0, 1 - 0.04 * jerk]
 
     if clip in ('attack', 'hit'):
         # the robe sway is a sideways bend: during a reaction it made the
@@ -316,9 +441,15 @@ for facing, base in FACINGS.items():
             continue
         for i in range(count):
             u = i / float(count)
+            if RIGGED:
+                first, last = play(clip)
+                at = first + (last - first) * u
+                scene.frame_set(int(at), subframe=at - int(at))
             loc, rot, scl, ang = pose(MOTION, clip, u)
-            body.location = Vector(loc)
-            body.rotation_euler = (rot[0], rot[1], base + YAW + rot[2])
+            turned = base + YAW + rot[2]
+            # travel along the model's own axes, whichever way it faces
+            body.location = Vector((loc[0] * math.cos(turned) - loc[1] * math.sin(turned), loc[0] * math.sin(turned) + loc[1] * math.cos(turned), loc[2]))
+            body.rotation_euler = (rot[0], rot[1], turned)
             body.scale = Vector(scl)
             if bend:
                 bend.angle = ang

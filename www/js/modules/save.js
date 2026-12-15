@@ -131,7 +131,8 @@ const Save = (function() {
    * @param {Array} usedQuestionIds - Used question IDs from Questions module
    * @param {Object} mapState - Map state from DungeonMap module
    * @param {Array} usedMatchingIds - Used matching set ids
-   * @param {Object} extra - Optional { level: 'dungeon'|'cemetery', cemetery: CemModel state,
+   * @param {Object} extra - Optional { level: 'dungeon'|'cemetery'|'christmas', cemetery: CemModel state,
+   *   christmas: XmasModel state,
    *   usedSentences: used sentence-builder ids }
    * @returns {boolean} Whether save succeeded
    */
@@ -159,6 +160,7 @@ const Save = (function() {
       level: extra.level || 'dungeon'
     };
     if (extra.cemetery) saveData.cemetery = extra.cemetery;
+    if (extra.christmas) saveData.christmas = extra.christmas;
     if (extra.usedSentences) saveData.usedSentenceQuestions = extra.usedSentences;
 
     try {
@@ -210,8 +212,8 @@ const Save = (function() {
 
       const saveData = JSON.parse(data);
 
-      // Validate save data structure (a cemetery run carries its own level state)
-      if (!saveData.player || (!saveData.dungeon && !saveData.cemetery)) {
+      // Validate save data structure (the outdoor levels carry their own state)
+      if (!saveData.player || (!saveData.dungeon && !saveData.cemetery && !saveData.christmas)) {
         console.error('Invalid save data structure');
         return null;
       }
@@ -226,7 +228,7 @@ const Save = (function() {
   /**
    * Level a save belongs to ('dungeon' for saves older than version 4)
    * @param {Object} saveData - Record from loadGame
-   * @returns {string} 'dungeon' | 'cemetery'
+   * @returns {string} 'dungeon' | 'cemetery' | 'christmas'
    */
   function getLevel(saveData) {
     return (saveData && saveData.level) || 'dungeon';

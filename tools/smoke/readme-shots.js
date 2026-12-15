@@ -17,6 +17,13 @@
  *   iso      iso-01..03            phone: the isometric dungeon
  *   fp       3d-01..03             phone: the 3D view, third-person camera
  *   classic  classic-01..02        phone: launch screen and a classic room
+ *   village  xmas-hero.png         landscape 1280x720: Mr Owl driving the
+ *                                  husky sleigh along a village road
+ *            xmas-01..05           phone: a request, the lake husky, the
+ *                                  snowball fight, the duel, Santa's thanks;
+ *                                  copied from the village checks
+ *                                  (xmas-help-check.js, xmas-fights-check.js),
+ *                                  which play the level and take them
  *
  * Phone shots are 412x915 at device scale 2 (touch), then resampled to
  * 540 px wide with sips. `--only` takes session names or shot names (a shot
@@ -50,7 +57,17 @@ const SESSIONS = {
   cem: ['cem-01-gate', 'cem-02-explore', 'cem-03-storm', 'cem-04-quiz', 'cem-05-sentence', 'cem-06-matching', 'cem-07-reaper', 'cem-08-victory'],
   iso: ['iso-01-dungeon', 'iso-02-chamber', 'iso-03-quiz'],
   fp: ['3d-01-corridor', '3d-02-monster', '3d-03-quiz'],
-  classic: ['classic-01-launch', 'classic-02-room']
+  classic: ['classic-01-launch', 'classic-02-room'],
+  village: ['xmas-hero', 'xmas-01-request', 'xmas-02-lake', 'xmas-03-snowball', 'xmas-04-duel', 'xmas-05-victory']
+};
+
+// village README shot <- the check that takes it, and its picture
+const VILLAGE_FROM = {
+  'xmas-01-request': ['xmas-help-check.js', 'xmas-request-phone.png'],
+  'xmas-02-lake': ['xmas-help-check.js', 'xmas-tug-phone.png'],
+  'xmas-03-snowball': ['xmas-fights-check.js', 'xmas-fight-snow-throw-phone.png'],
+  'xmas-04-duel': ['xmas-fights-check.js', 'xmas-fight-duel-clash-phone.png'],
+  'xmas-05-victory': ['xmas-fights-check.js', 'xmas-fight-victory-phone.png']
 };
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -767,6 +784,77 @@ async function runClassic(browser) {
   await page.browserContext().close();
 }
 
+/* ----------------------------------------------------------------- village */
+
+/**
+ * Santa's village: the hero is Mr Owl on the sleigh with all five huskies,
+ * sent down a road and caught halfway, the HUD hidden. The phone shots come
+ * from the village checks, which play the level through on a phone screen.
+ */
+async function runVillage(browser) {
+  if (wanted('xmas-hero')) {
+    log('village: Mr Owl driving the husky sleigh (1280x720)');
+    const page = await newPage(browser, HERO, 'village');
+    await page.evaluateOnNewDocument(() => { document.addEventListener('DOMContentLoaded', () => {
+      if (typeof XmasModel === 'undefined') return;
+      const make = XmasModel.generate;
+      XmasModel.generate = (s, o) => { const L = make(7, o); L.letterRead = true; return L; };
+    }); });
+    await page.goto(BASE + '/isometric.html?level=christmas&action=new' + Q, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.ProtoXmas && ProtoXmas.getScene() && !ProtoXmas.isBusy(), { timeout: 150000 });
+    await page.addStyleTag({ content: '#hud-root, .hud-loading, .xmas-toast { display: none !important; }' });
+    await page.evaluate(() => {
+      const L = ProtoXmas.getLevel();
+      L.villagers.concat(L.lakeHusky).forEach(v => { v.retryAt = Infinity; });       // nobody stops him to talk
+      ['bruno', 'renia', 'lost_husky', 'gang', 'lake_husky'].forEach(id => XmasQuest.settle(L, id, true));
+      ProtoXmas.getScene().folk.refresh();
+      const p = XmasSleigh.place(L);
+      ProtoXmas.teleport(Math.round(p.x), Math.round(p.y) + 1);
+    });
+    await wait(3000);                                                 // the team trots up to the sleigh
+    await page.evaluate(() => document.querySelector('.hud-action').click());
+    await wait(400);
+    const drive = await page.evaluate(async () => {
+      // well under way, with no lamp post close enough to stand in front of the team
+      const L = ProtoXmas.getLevel();
+      const lamps = L.tiles.filter(t => t.kind === 'lantern');
+      const clear = () => [XmasSleigh.place(L), L.sleigh.front].every(p =>
+        !lamps.some(t => Math.abs(t.gx - p.x) < 4.5 && Math.abs(t.gy - p.y) < 4.5));
+      for (const where of ['stable', 'fort', 'santa', 'pier', 'square']) {
+        const to = XmasModel.spot(L, where);
+        if (!to || !XmasSleigh.goTo(L, to.gx, to.gy)) continue;
+        const t0 = L.clockMs;
+        while (L.sleigh.path.length > 3 && L.clockMs - t0 < 20000) {
+          if (L.clockMs - t0 > 2500 && L.sleigh.speed > 1 && clear()) return { where: where, left: L.sleigh.path.length };
+          await new Promise(requestAnimationFrame);
+        }
+      }
+      return { where: null };
+    });
+    log('  drove toward ' + drive.where + ', ' + drive.left + ' path points left');
+    await shot(page, 'xmas-hero');
+    await page.browserContext().close();
+  }
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'xmas-shots-'));
+  const checks = {};
+  Object.keys(VILLAGE_FROM).filter(wanted).forEach(n => { checks[VILLAGE_FROM[n][0]] = true; });
+  Object.keys(checks).forEach(check => {
+    log('village: ' + check + ' --phone');
+    const r = spawnSync('node', [path.join(__dirname, check), '--phone', '--out', out], { stdio: 'ignore' });
+    if (r.status !== 0) log('  ' + check + ' failed; taking what it wrote');
+  });
+  Object.keys(VILLAGE_FROM).filter(wanted).forEach(n => {
+    const src = path.join(out, VILLAGE_FROM[n][1]);
+    if (!fs.existsSync(src)) { log('  no ' + VILLAGE_FROM[n][1]); return; }
+    const file = path.join(OUT, n + '.png');
+    fs.copyFileSync(src, file);
+    spawnSync('sips', ['--resampleWidth', String(PHONE_WIDTH), file], { stdio: 'ignore' });
+    written.push(n);
+    log('  shot ' + path.relative(ROOT, file) + ' (' + Math.round(fs.statSync(file).size / 1024) + ' KB)');
+  });
+  fs.rmSync(out, { recursive: true, force: true });
+}
+
 /* -------------------------------------------------------------------- main */
 
 async function main() {
@@ -792,6 +880,7 @@ async function main() {
     await run('iso', runIso);
     await run('fp', runFp);
     await run('classic', runClassic);
+    await run('village', runVillage);
   } finally {
     await browser.close();
     server.kill();
