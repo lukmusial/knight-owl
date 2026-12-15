@@ -14,6 +14,7 @@ var XmasScenes = (function() {
   var REDUCED_MOTION = OutdoorScene.REDUCED_MOTION;
   var HAZE = 0xb0c0ea;            // the background: unvisited ground is as pale as the air
   var DUSK = 0xb4c3ea;            // light far from any lantern
+  var XMAS_CHUNK_POOL = 16;       // ground chunks kept baked (CemWorld grows the pool past it when more are on screen)
   var LIT = 0xffecd2;             // beside one
   var SEEN = 0x9aacdc;            // remembered, out of sight
   // snow is bright, so Mr Owl sees farther than in the cemetery
@@ -120,6 +121,9 @@ var XmasScenes = (function() {
       this.walking = false;
       this.frames = XmasTextures.groundFrames(this.level);
       this.world = CemWorld.attach(this, L);
+      // 16 ground chunks of 1024x696 are 46 MB of GPU memory against the 76 MB that 28 were;
+      // more come when more are on screen (measured: no black frame on a walk and a ride, phone or desktop)
+      this.world.poolMax = XMAS_CHUNK_POOL;
       this.world.setBakeFn(this.bakeChunk.bind(this));
       this.reveal = CemReveal.create(L, { instant: REDUCED_MOTION, cfg: REVEAL });
       this.revealOut = { changed: [] };

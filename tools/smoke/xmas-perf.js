@@ -23,6 +23,14 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const puppeteer = require('puppeteer-core');
 
+// an x86_64 node on Apple silicon runs Chrome under Rosetta, and every figure is 100-1000 times too slow
+try {
+  if (process.platform === 'darwin' && process.arch === 'x64' &&
+      require('child_process').execSync('sysctl -n sysctl.proc_translated', { encoding: 'utf8' }).trim() === '1') {
+    console.warn('WARNING: this node is x86_64 running under Rosetta; Chrome will be too. Use an arm64 node (nvm use 24.24.0).');
+  }
+} catch (e) { /* not a Mac that knows the key */ }
+
 const ROOT = path.resolve(__dirname, '..', '..');
 const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return i === -1 ? def : args[i + 1]; }
@@ -118,9 +126,12 @@ async function main() {
       // the sleigh with all five dogs, sent down a road
       ['bruno', 'renia', 'lost_husky', 'gang', 'lake_husky'].forEach(id => XmasQuest.settle(L, id, true));
       S.folk.refresh();
+      // the team settles in front of the sleigh first, which moves the seat back
+      // (at full speed it does so before a 2.5 s wait is over and he is out of reach)
+      await wait(1500);
       const p = XmasSleigh.place(L);
       ProtoXmas.teleport(Math.round(p.x), Math.round(p.y) + 1);
-      await wait(2500);
+      await wait(1000);
       const btn = document.querySelector('.hud-action');
       if (btn) btn.click();
       await wait(300);
@@ -163,6 +174,9 @@ async function main() {
       let texMB = 0;
       const tl = S.sys.game.textures.list;
       for (const key in tl) { const t = tl[key]; if (!t.source) continue; for (const src of t.source) texMB += (src.width || 0) * (src.height || 0) * 4; }
+      // Phaser keeps a RenderTexture's own texture out of textures.list: the ground chunks, counted apart
+      let chunkMB = 0;
+      (function walk(list) { for (const o of list) { if (o.type === 'Layer') { walk(o.list); continue; } if (o.type === 'RenderTexture') chunkMB += o.width * o.height * 4; } })(S.children.list);
       let animsPlaying = 0, animsHidden = 0;
       (function walk(list) { for (const o of list) { if (o.type === 'Layer') { walk(o.list); continue; } if (o.anims && o.anims.isPlaying) { animsPlaying++; if (!o.visible) animsHidden++; } } })(S.children.list);
       const overlay = S.children.list.find(o => o.type === 'Text' && o.depth === 1e7);
@@ -182,6 +196,7 @@ async function main() {
         animals: S.animals.wild.list.length,
         snowMarks: S.snow.marks.length,
         textureMB: Number((texMB / 1048576).toFixed(1)),
+        chunkMB: Number((chunkMB / 1048576).toFixed(1)),          // not in textureMB, nor in its 100 MB guard
         tweens: S.tweens.getTweens().length,
         animsPlaying: animsPlaying,
         animsPlayingHidden: animsHidden,
