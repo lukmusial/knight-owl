@@ -120,10 +120,13 @@ const Questions = (function() {
       available = exactMatch;
     }
 
-    // Not a word just asked, while there is another
+    // Not a word just asked, while there is another: when all that is left unasked was just asked
+    // (a word's other half), one asked longer ago comes before it
     const fresh = available.filter(q => recentKeys.indexOf(keyOf(q)) === -1);
     if (fresh.length > 0) {
       available = fresh;
+    } else if (!allowRepeats) {
+      return getQuestion(difficulty, category, true, opts);
     }
 
     // Select question (weighted if profile available, otherwise uniform random)
