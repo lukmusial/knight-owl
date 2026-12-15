@@ -4,33 +4,90 @@ Figures the game was last known good at, and how each was taken. Append a new
 dated section when re-baselining; never overwrite an old one, they are the
 history.
 
-## 2026-12-15 (Santa's village) - first readout of the Christmas level, on a busy Mac (not a baseline)
+## 2026-12-15 (Santa's village) - first readout of the Christmas level (working tree on `ad71fff`, dirty; not yet a baseline)
 
-`npm run test:xmas:perf` (new: GPU headless 1280x800, seed 7) walks Mr Owl
-through the village for 15 s and then drives the sleigh with five huskies,
-timing each part of a frame. It was taken while other jobs held the Mac at
-load 6-7, and headless Chrome then ran far slower than when the sections below
-were measured: `npm run test:cem:perf`, run straight after as a yardstick, gave
-`tickMsPerFrame` 2.42 against 0.027 below (about 90 times slower) and 19 fps.
-A plain JavaScript loop ran three times slower in that Chrome than in node.
-So only the guards and the proportions say anything here.
+Machine: Apple M5 Pro (5 + 10 cores), macOS 27.2.1, Google Chrome 159 and
+Chrome for Testing 145, Node 24.14.1. **Node here is an x86_64 build**, so it
+runs under Rosetta, and a universal Chrome started from it runs as x86_64 too
+(`chrome://version` says "x86_64 translated"). Translated, V8's generated code
+is the cost: a loop that compiles 300 small functions took 862 ms in that
+Chrome and 47 ms in the same Chrome started with `arch -arm64`. That is why the
+village took 40 s to boot and why the cemetery's `tickMsPerFrame` read 2.4-3.5
+ms against 0.027 below: it was never load. As `npm run` starts the harnesses on
+this Mac now, every timing they print is about 100 to 1000 times too high. The
+native figures below were taken by handing the harnesses an arm64 launcher
+(`--chrome <script that runs exec /usr/bin/arch -arm64 "/Applications/Google
+Chrome.app/Contents/MacOS/Google Chrome" "$@">`). The Intel figures in the
+sections below were taken on a different machine and cannot be compared with these.
 
-| figure | village | cemetery, same hour |
-|---|---|---|
-| texture memory (`textureMB`, limit 100) | 95.0 (28 ground chunks are 80 of it) | 64.2 |
-| blend-mode switches a frame (limit 12) | 4.8 | - |
-| draw calls (`?perf=1`) | 10 | - |
-| on-screen chunks left black, pool cut to 6 | 0/94 frames | - |
-| sprites animating while hidden | 0 | - |
-| per frame, ms (avg): flow and models / dog team / animals / tracks / reveal / villagers | 32.4 / 24.3 / 13.9 / 8.2 / 3.8 / 1.8 | tick 2.42, reveal 1.79 |
-| boot to ready, ms (generate / textures / props / villagers / first reveal) | 49 266 (13 039 / 2 200 / 2 708 / 3 385 / 6 578) | - |
-| boot download | 6.9 MB, 146 requests | - |
+`npm run test:xmas:perf` (GPU headless 1280x800, seed 7) walks Mr Owl for 8 s
+and then drives the sleigh with five huskies, timing each part of a frame.
+Two runs each, load (1-min) 1.65 and 1.79 translated, 1.91 and 2.25 native.
+Natively the harness **fails "Mr Owl did not get on the sleigh"**: it works out
+where the sleigh stands (`xmas-perf.js:121`) before the sleigh has dropped back
+for the five dogs (`XmasSleigh.settle`, 2 tiles/s), so by the time it clicks,
+Mr Owl is out of reach (`BOARD` 2.1). It passes translated only because the
+slow page gives the sleigh just 0.9 s of game time to move in the 2.5 s wait.
+The native sleigh figures come from a copy of the harness, kept outside the
+repo, that waits 1.5 s before working out the place.
 
-Scaled by the cemetery's factor, the village's script comes to about 1 ms a
-frame on a quiet machine, the dog team the largest single part of it. The
-generator runs cold at boot, 3-5 s in a page and 0.1 s once warm (0.3 s cold
-in node). To re-measure: `npm run test:xmas:perf` when `uptime` shows a load
-under 2, and on the Android phone (`tools/smoke/cem-device-probe.js --goto
+| figure | village, native | village, translated (as `npm run` gives it) | cemetery `test:cem:perf`, native / translated |
+|---|---|---|---|
+| per frame, ms avg, walking: flow and models / dog team / animals / tracks / reveal / villagers | 0.005 / 0.008 / 0.013 / 0.002 / 0.012 / 0.000 (run 2: .005 / .007 / .011 / .002 / .008 / .001) | 16.4 / 12.6 / 6.2 / 4.6 / 3.3 / 1.1 (run 2: 13.8 / 11.0 / 5.9 / 3.9 / 2.9 / 1.2) | tick 0.008-0.010, reveal 0.03 / tick 3.51, reveal 1.64 |
+| per frame on the sleigh, ms avg (max): flow / team / animals / tracks / reveal / chunks (`world.update`) | 0.032 (0.3) / 0.017 (0.2) / 0.015 (0.1) / 0.014 (0.2) / 0.027 (0.2) / 0.063-0.071 (0.3) | - | - |
+| the same at 4x CPU throttle, phone 412x915 (load 15, so a ceiling) | 0.072 / 0.059 / 0.073 / 0.031 / 0.085 / 0.292 (1.4); render submit 0.92 | - | - |
+| frame rate, walking / sleigh (headless, noise) | 60 / 60 | 6.8 / 10.5 | 53-54 / 11 |
+| boot to ready, ms | 2732, 416 (the runs disagree: the first paid for a cold disk and Chrome) | 40 452, 40 012 | - |
+| boot steps, ms: generate / textures / props / villagers / animals / first reveal | 48 / 14 / 6 / 2 / 1 / 49 (run 2: 42 / 11 / 6 / 2 / 1 / 10); 4x throttle: generate 193, first reveal 38 (14 forced bakes) | 4989 / 2699 / 3166 / 3644 / 542 / 5782 (run 2: 5151 / 2591 / 3154 / 3336 / 409 / 5932) | generation 13-22 / 863 |
+| blend-mode switches a frame (limit 12) | 2.2 | 4.5 | 5.7-6.0 / 10.2 |
+| draw calls (`?perf=1`) | 6-7 | 11-20 | 9-15 / 28 |
+| on-screen chunks left black, pool cut to 6 | 0/169, 0/168 | 0/114, 0/99 | 0/153, 0/151 / 0/39 |
+| sprites animating while hidden (limit 4) | 1, 0 | 0, 0 | 0 |
+| chunk bakes, 8 s walk / 5.8 s sleigh ride | 135-136 / 314-325 | 69-77 / - | 69-98 walk / 42 |
+| `textureMB` (limit 100): the textures in Phaser's texture manager | 95.0 | 95.0 | 72 / 64 |
+| chunk render textures, **not in `textureMB`** | 28 x 1024x696 = 76.1 MB | same | 28, 76.1 MB |
+| texture memory with the chunks | about 171 MB | same | about 148 MB |
+| boot download | 6.8-6.9 MB, 146 requests | 6.87 MB, 146 requests | 6.1 MB, 155 requests |
+
+`textureMB` misses the chunks because Phaser 3.90's RenderTexture makes its
+texture with an empty key (`new DynamicTexture(scene.sys.textures, '', ...)`)
+and never adds it to the texture manager, so the loop over
+`textures.list` in both harnesses never sees it. The 95 MB is all sprite
+sheets: `folk_husky` 18.9, `owl_xmas` 14.4, `owl_sleigh` 10.9, `folk_reindeer`
+9.6, `forest_animals` 9.2, `folk_polar_bear` 7.2, `xmas_marks` 5.4,
+`folk_penguin` 4.7, `folk_trixie` 3.2, `folk_village_elf` 3.0.
+
+Chunk pool (native, the same route, copy of the harness):
+
+| `poolMax` | viewport | render textures at the end | MB | bakes walk / ride | on-screen chunks left black |
+|---|---|---|---|---|---|
+| 28 (before) | 1280x800, zoom 1 | 28 | 76.1 | 132 / 316 | 0/994 |
+| 18 | 1280x800 | 18 | 48.9 | 139 / 325 | 0/991 |
+| 16 (now, `XMAS_CHUNK_POOL`) | 1280x800 | 17 (15 on screen + 2) | 46.2 | 134 / 314 | 0/995 |
+| 28 (before) | 412x915 DPR 2, zoom 0.8 | 28 | 76.1 | 126 / 314 | 0/994 |
+| 12 | 412x915 DPR 2 | 15 | 40.8 | 121 / 284 | 0/994 |
+
+The pool never gives a texture back: pinched out to zoom 0.4 at 1280x800 it
+grew to 39 (106 MB) and kept all 39 after zooming back to 1; at 412x915 it
+stayed at 28.
+
+The village now keeps 16 (`XMAS_CHUNK_POOL` in xmas-scenes.js). Native
+`test:xmas:perf` with it: pool 17, `chunkMB` 46.2, no black chunk in 169
+frames with the pool cut to 6, boot to ready 468 ms. Both harnesses now print
+`chunkMB` beside `textureMB`; the 100 MB guard still counts sprite sheets
+only, so sheets plus chunks (about 141 MB in the village, 148 MB in the
+cemetery) are not yet held to a limit. Node on this Mac is arm64 since
+2026-12-15 (nvm v24.24.0), and the perf harnesses warn when run under
+Rosetta.
+
+An earlier reading of this section, taken while other jobs held the Mac at
+load 6-7, gave 32.4 / 24.3 / 13.9 / 8.2 / 3.8 / 1.8 ms for the six parts and
+49 s to boot. It was the same Rosetta Chrome, so it is superseded.
+
+To re-measure: start the harnesses from an arm64 node (or pass `--chrome` an
+arm64 launcher; `test:cem:perf` defaults to the x64-only Chrome for Testing in
+`~/.cache/puppeteer`), with `uptime` under 2.5, and on the Android phone
+(`tools/smoke/cem-device-probe.js --goto
 "https://localhost/isometric.html?name=Probe&action=new&level=christmas&perf=1"`).
 
 ## 2026-10-05 (glow layers) - additive glows gathered out of the props (BASELINE going forward)

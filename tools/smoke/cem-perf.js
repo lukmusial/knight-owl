@@ -24,6 +24,14 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const puppeteer = require('puppeteer-core');
 
+// an x86_64 node on Apple silicon runs Chrome under Rosetta, and every figure is 100-1000 times too slow
+try {
+  if (process.platform === 'darwin' && process.arch === 'x64' &&
+      require('child_process').execSync('sysctl -n sysctl.proc_translated', { encoding: 'utf8' }).trim() === '1') {
+    console.warn('WARNING: this node is x86_64 running under Rosetta; Chrome will be too. Use an arm64 node (nvm use 24.24.0).');
+  }
+} catch (e) { /* not a Mac that knows the key */ }
+
 const ROOT = path.resolve(__dirname, '..', '..');
 const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return i === -1 ? def : args[i + 1]; }
@@ -131,6 +139,9 @@ async function main() {
       let texMB = 0;
       const tl = S.sys.game.textures.list;
       for (const key in tl) { const t = tl[key]; if (!t.source) continue; for (const src of t.source) texMB += (src.width || 0) * (src.height || 0) * 4; }
+      // Phaser keeps a RenderTexture's own texture out of textures.list: the ground chunks, counted apart
+      let chunkMB = 0;
+      (function walk(list) { for (const o of list) { if (o.type === 'Layer') { walk(o.list); continue; } if (o.type === 'RenderTexture') chunkMB += o.width * o.height * 4; } })(S.children.list);
       let animsPlaying = 0, animsHidden = 0;
       (function walk(list) { for (const o of list) { if (o.type === 'Layer') { walk(o.list); continue; } if (o.anims && o.anims.isPlaying) { animsPlaying++; if (!o.visible) animsHidden++; } } })(S.children.list);
       const tweens = S.tweens.getTweens().length;
@@ -192,6 +203,7 @@ async function main() {
         monsters: L.monsters.length,
         tilesSeen: seen,
         textureMB: Number((texMB / 1048576).toFixed(1)),
+        chunkMB: Number((chunkMB / 1048576).toFixed(1)),          // not in textureMB, nor in its 100 MB guard
         tweens: tweens,
         animsPlaying: animsPlaying,
         animsPlayingHidden: animsHidden,
@@ -208,7 +220,7 @@ async function main() {
       tickMsPerFrame: out.tickMsPerFrame, revealMsPerFrame: out.revealMsPerFrame, revealMsMax: out.revealMsMax,
       bakesDuringWalk: out.bakesDuringWalk, world: out.world,
       grid: out.grid, generationMs: out.generationMs, monsters: out.monsters, tilesSeen: out.tilesSeen,
-      textureMB: out.textureMB, tweens: out.tweens, animsPlaying: out.animsPlaying, animsPlayingHidden: out.animsPlayingHidden,
+      textureMB: out.textureMB, chunkMB: out.chunkMB, tweens: out.tweens, animsPlaying: out.animsPlaying, animsPlayingHidden: out.animsPlayingHidden,
       blendSwitchesPerFrame: out.blendSwitchesPerFrame, doorLightUnder: out.doorLightUnder, starvedPoolBlackFrames: out.starvedPoolBlackFrames,
       bootMB: Number((bootBytes / 1048576).toFixed(2)), bootRequests: bootRequests
     }, null, 2));
