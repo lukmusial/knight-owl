@@ -50,3 +50,12 @@ music, instrumental, loopable, no vocals". It was picked from four samples.
 The village plays it by default; `?music=none` switches it off, and the
 choice is remembered in `mrowl_xmas_music`. Only the Christmas site carries it
 (`VILLAGE_ONLY` in `tools/pages/build.js`).
+
+`christmas-duel.mp3`: the candy-cane duel with Trixie (`DUEL_TRACK` in
+`xmas-main.js`, back to the village loop when the duel ends or is left). A 57 s
+loop made the same way from a 60 s clip generated with **Stable Audio** on the
+`stabilityai/stable-audio-3` Hugging Face Space (Stability AI's licence terms
+apply), from the prompt "Cheerful orchestral sleigh ride, sleigh bells,
+pizzicato strings, flutes and horns, galloping, bright, adventurous, children's
+game, instrumental". It was picked on 2026-12-15 from eight samples (four
+ACE-Step, four Stable Audio).

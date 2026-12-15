@@ -98,7 +98,7 @@ body.view-iso #hud-root .hud-ribbon {
   border-width: 0 22px;
   border-image: var(--rpg-bar-light) 0 40 fill / 0 22px stretch;
   border-radius: 0;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+  box-shadow: none;              /* the bar picture throws its own shadow; a box's was a dark rectangle round its transparent margins */
   color: var(--rpg-gold);
   text-shadow: 0 1px 2px #000;
   font-family: var(--hud-font-title);
@@ -385,15 +385,18 @@ body.on-game .answer-btn,
 body.proto .matching-item,
 body.on-game .matching-item { min-height: 44px; }
 
-/* Continue button: the progress fill runs inside the wooden bar, between its bronze ends */
+/* Continue button: the progress fill runs inside the wooden bar, between its bronze ends.
+   The bar picture is stretched to the button's height: its wood lies from row 10 to row 49 of
+   62 (above is the rim, below the rim and the drop shadow), so the fill is placed in shares of
+   the height too; at a fixed 5px it ran over the lower rim and into the shadow of a tall button */
 .btn-progress,
 body.proto .btn-progress,
 body.on-game .btn-progress { background: none !important; color: var(--rpg-gold-dim) !important; }
 .btn-progress::before,
 body.proto .btn-progress::before,
 body.on-game .btn-progress::before {
-  top: 5px;
-  bottom: 5px;
+  top: 16%;
+  bottom: 21%;
   height: auto;
   border-radius: 2px;
   background: linear-gradient(90deg, rgba(241, 214, 138, 0.4), rgba(241, 214, 138, 0.8));
@@ -586,7 +589,7 @@ body.on-game #play-again-btn {
   border-width: 0 22px;
   border-image: var(--rpg-bar) 0 40 fill / 0 22px stretch;
   border-radius: 0;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+  box-shadow: none;
   color: var(--rpg-gold);
   text-shadow: 0 1px 2px #000;
   font-family: var(--hud-font-title);

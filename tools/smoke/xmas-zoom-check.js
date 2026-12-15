@@ -7,7 +7,9 @@
  * Headless Chrome with a phone's screen, two fingers sent through the
  * DevTools protocol. The village view zooms with them, does not jump when a
  * second pinch starts, stands still meanwhile, and one finger steers again
- * straight after. On the big map what lies between the fingers stays there,
+ * straight after, also when the pinch was cancelled or a finger was lifted and
+ * put back in the middle of it; the snowfall does not race across the screen
+ * while the view zooms. On the big map what lies between the fingers stays there,
  * one finger pans, and a tap after a pinch still walks. Writes
  * xmas-zoom-*.png. Exits 1 when a check fails.
  */
@@ -108,6 +110,60 @@ function check(ok, what) {
     await wait(1200);
     await touch('touchEnd', []);
     check(gone(p1, await owl()) > 0.5, 'one finger steers right after: ' + gone(p1, await owl()).toFixed(1) + ' tiles');
+
+    const steer = async () => {
+      const from = await owl();
+      await touch('touchStart', [[mid.x, mid.y]]);
+      for (let i = 1; i <= 5; i++) { await touch('touchMove', [[mid.x - i * 12, mid.y + i * 8]]); await wait(40); }
+      await wait(1000);
+      await touch('touchEnd', []);
+      await wait(200);
+      return gone(from, await owl());
+    };
+    // the system takes the touches over (a notification shade, the back gesture): a cancel, not an end
+    await touch('touchStart', [[mid.x - 60, mid.y]]);
+    await wait(50);
+    await touch('touchStart', [[mid.x - 60, mid.y], [mid.x + 60, mid.y]]);
+    for (let i = 1; i <= 5; i++) { await touch('touchMove', [[mid.x - 60 - i * 6, mid.y], [mid.x + 60 + i * 6, mid.y]]); await wait(40); }
+    await touch('touchCancel', []);
+    await wait(300);
+    const afterCancel = await steer();
+    check(afterCancel > 0.5, 'a cancelled pinch leaves one finger steering: ' + afterCancel.toFixed(1) + ' tiles');
+
+    // a finger lifted and put back nearer the other in the middle of a pinch
+    const zr = await zoom();
+    await touch('touchStart', [[mid.x - 100, mid.y]]);
+    await wait(50);
+    await touch('touchStart', [[mid.x - 100, mid.y], [mid.x + 100, mid.y]]);
+    await wait(150);
+    await touch('touchEnd', [[mid.x - 100, mid.y]]);
+    await wait(150);
+    await touch('touchStart', [[mid.x - 100, mid.y], [mid.x - 70, mid.y]]);
+    await wait(250);
+    const zBack = await zoom();
+    await touch('touchEnd', []);
+    await wait(300);
+    check(Math.abs(zBack / zr - 1) < 0.05, 'a finger put back does not jump the zoom: ' + zr.toFixed(2) + ' to ' + zBack.toFixed(2));
+    const afterLift = await steer();
+    check(afterLift > 0.5, 'and one finger steers after it: ' + afterLift.toFixed(1) + ' tiles');
+
+    // the snow: while it falls, a pinch moves the flakes no more than their own drift does
+    const snowing = await page.evaluate(() => {
+      const L = ProtoXmas.getLevel(), S = ProtoXmas.getScene();
+      for (let t = 0; t < 600000; t += 1000) if (CemRain.strengthAt(S.snow.sched, t) > 0.9) { L.clockMs = t; return true; }
+      return false;
+    });
+    const flakes = () => page.evaluate(() => ProtoXmas.getScene().flakes.filter(f => f.visible).slice(0, 60).map(f => [f.x, f.y]));
+    const drift = (a, b) => { const d = a.slice(0, Math.min(a.length, b.length)).map((p, i) => Math.abs(p[0] - b[i][0])).sort((x, y) => x - y); return d.length ? d[d.length >> 1] : 0; };
+    await wait(600);
+    const s0 = await flakes();
+    await wait(700);
+    const s1 = await flakes();
+    await pinch(mid.x, mid.y, 200, 110);
+    const s2 = await flakes();
+    const still = drift(s0, s1), zoomed = drift(s1, s2);
+    check(snowing && s1.length > 20, 'it snows (' + s1.length + ' flakes)');
+    check(zoomed < still * 3 + 30, 'a pinch does not send the snow flying: ' + zoomed.toFixed(0) + ' px sideways against ' + still.toFixed(0) + ' px without one');
 
     console.log('the big map');
     await page.evaluate(() => { const L = ProtoXmas.getLevel(); for (let i = 0; i < L.seen.length; i++) L.seen[i] = 1; L.seenVersion++; ProtoXmas.openMap(); });

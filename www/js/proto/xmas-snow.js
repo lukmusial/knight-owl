@@ -13,16 +13,16 @@
 var XmasSnow = (function() {
   var CFG = {
     WEATHER: {                  // overrides of CemRain's schedule: the same machinery, slower weather
-      FIRST_GAP_MIN_MS: 15000,
-      FIRST_GAP_MAX_MS: 35000,
-      GAP_MIN_MS: 40000,
-      GAP_MAX_MS: 100000,
-      EPISODE_MIN_MS: 35000,
-      EPISODE_MAX_MS: 60000,
+      FIRST_GAP_MIN_MS: 3000,   // it is soon snowing, and snows about two thirds of the time
+      FIRST_GAP_MAX_MS: 8000,
+      GAP_MIN_MS: 15000,
+      GAP_MAX_MS: 35000,
+      EPISODE_MIN_MS: 45000,
+      EPISODE_MAX_MS: 90000,
       RAIN_RAMP_MS: 8000,
       RAIN_FADE_MS: 8000
     },
-    FILL_S: 24,                 // seconds of full snowfall that fill a mark
+    FILL_S: 40,                 // seconds of full snowfall that fill a mark (it snows often: tracks last most of a spell)
     MAX_MARKS: 700,             // and past this many the oldest give way
     FADE_LAST: 80,              // the oldest this many fade, so none vanishes in plain sight
     STRIDE: 0.4,                // tiles between footprints

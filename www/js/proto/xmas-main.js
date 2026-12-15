@@ -16,11 +16,13 @@ var ProtoXmas = (function() {
   var DOOR_NEAR = 1.6;            // tiles from Santa's doorstep
   var PASSING_SPEED = 2;          // faster than this on the sleigh, he is driving past and nobody stops him
   var BARRED_EVERY_MS = 6000;     // how often the sleigh says why it has stopped
+  var WAIT_FOR_HIM_MS = 15000;    // a penguin he has tapped stays put this long for him to walk up
   // Background loops (www/assets/music/): ?music=<name> picks one and is
   // remembered in localStorage; 'none' switches the music off
   var MUSIC_TRACKS = { sleighbells: 'christmas-sleighbells' };
   var MUSIC_DEFAULT = 'sleighbells';
   var MUSIC_KEY = 'mrowl_xmas_music';
+  var DUEL_TRACK = 'assets/music/christmas-duel.mp3';   // the candy-cane duel is fought to a sleigh-ride gallop
   var level = null;
   var game = null;
   var scene = null;
@@ -33,6 +35,7 @@ var ProtoXmas = (function() {
   var lastMove = 0;
   var mapKey = null;
   var ribbon = null;
+  var placeTitle = null;
   var atDoor = false;
   var toSleigh = false;           // he was sent to the sleigh, to get on it
   var barredAt = 0;
@@ -72,6 +75,8 @@ var ProtoXmas = (function() {
     return 'assets/music/' + (MUSIC_TRACKS[choice] || MUSIC_TRACKS[MUSIC_DEFAULT]) + '.mp3';
   }
 
+  var villageTrack = null;        // what plays while he walks about; null with the music off
+
   function startMusic() {
     if (typeof Music === 'undefined') return;
     var search = typeof location !== 'undefined' ? location.search : '', stored = null;
@@ -80,10 +85,16 @@ var ProtoXmas = (function() {
       if (m) localStorage.setItem(MUSIC_KEY, m[1]);
       stored = localStorage.getItem(MUSIC_KEY);
     } catch (e) { /* storage blocked */ }
-    var track = musicTrack(search, stored);
-    if (!track) return;
+    villageTrack = musicTrack(search, stored);
+    if (!villageTrack) return;
     Music.init();
-    Music.play(track);
+    Music.play(villageTrack);
+  }
+
+  /** The duel's own tune, or back to the village's; nothing when the music is off */
+  function duelMusic(on) {
+    if (typeof Music === 'undefined' || !villageTrack) return;
+    Music.play(on ? DUEL_TRACK : villageTrack);
   }
 
   function start(session, opts) {
@@ -158,7 +169,7 @@ var ProtoXmas = (function() {
 
   function readLetter() {
     setBusy(true);
-    XmasCards.letter(SANTA_LETTER, { presents: XmasQuest.CFG.QUOTA, huskies: XmasQuest.CFG.HUSKIES }, function() {
+    XmasCards.letter(SANTA_LETTER, { presents: XmasQuest.CFG.QUOTA, huskies: XmasQuest.CFG.HUSKIES_NEEDED, team: XmasQuest.CFG.HUSKIES }, function() {
       level.letterRead = true;
       saveDirty = true;
       setBusy(false);
@@ -202,6 +213,7 @@ var ProtoXmas = (function() {
     if (!gameInProgress) return;
     drawMinimap();
     if (busy) return;
+    updateRibbon();
     scene.folk.refresh();
     updateSleigh();              // it rolls back a little when a husky joins
     var who = XmasQuest.approached(level);
@@ -268,6 +280,8 @@ var ProtoXmas = (function() {
     }
     level.spokeTo = null;
     if (XmasQuest.approached(level) === who) { meet(who); return; }
+    // a strolling penguin waits where it is for him to come
+    if (who.stroll) { who.stroll.path = []; who.stroll.restMs = Math.max(who.stroll.restMs, WAIT_FOR_HIM_MS); }
     var near = null, bestD = Infinity;
     GridKit.DIRS8.forEach(function(d) {
       var gx = who.gx + d.dx, gy = who.gy + d.dy;
@@ -545,8 +559,14 @@ var ProtoXmas = (function() {
       toast('Your first husky! Your sleigh is waiting by the Christmas tree.', 'Twój pierwszy pies! Sanie czekają przy choince.', 'success');
       return;
     }
-    toast('A husky joins your team: ' + level.huskies.length + ' of ' + XmasQuest.CFG.HUSKIES + '! The sleigh goes faster now.',
-      'Husky dołącza do zaprzęgu: ' + level.huskies.length + ' z ' + XmasQuest.CFG.HUSKIES + '! Sanie jadą teraz szybciej.', 'success');
+    var have = level.huskies.length, need = XmasQuest.CFG.HUSKIES_NEEDED;
+    if (have > need) {
+      toast('One more husky for the team! The sleigh goes faster still.', 'Jeszcze jeden pies w zaprzęgu! Sanie jadą jeszcze szybciej.', 'success');
+      return;
+    }
+    // counted against what Santa asked for, as in the top bar
+    toast('A husky joins your team: ' + have + ' of ' + need + '! The sleigh goes faster now.',
+      'Husky dołącza do zaprzęgu: ' + have + ' z ' + need + '! Sanie jadą teraz szybciej.', 'success');
   }
 
   /** Something more in the top bar; the last of it opens Santa's door */
@@ -600,17 +620,19 @@ var ProtoXmas = (function() {
     if (typeof FX !== 'undefined') FX.haptic('onEncounter');
     XmasCards.request(cardOf(DUEL, { en: 'En garde!', pl: 'Do broni!' }), {
       help: function() {
+        duelMusic(true);
         XmasBattles.duel({
           question: function() { return drawQuestion(3, true); },
           record: function(q, right) { record(q.id, right); },
           done: function() {
+            duelMusic(false);
             level.trixieBeaten = true;
             scene.folk.standAside();
             save();
             setBusy(false);
             enterSanta();
           },
-          leave: function(e) { leaveFight(null, e); }
+          leave: function(e) { duelMusic(false); leaveFight(null, e); }
         });
       },
       later: function() { setBusy(false); }
@@ -650,7 +672,7 @@ var ProtoXmas = (function() {
     var C = XmasQuest.CFG;
     ProtoHud.setGoals([
       { id: 'presents', icon: 'present', title: 'Presents / Prezenty', have: level.presentsFound, want: C.QUOTA },
-      { id: 'huskies', icon: 'husky', title: 'Huskies / Psy', have: level.huskies.length, want: C.HUSKIES }
+      { id: 'huskies', icon: 'husky', title: 'Huskies / Psy', have: level.huskies.length, want: C.HUSKIES_NEEDED }
     ]);
   }
 
@@ -666,11 +688,32 @@ var ProtoXmas = (function() {
     updateRibbon();
   }
 
+  var GUIDE = {
+    present: { icon: 'present', en: 'Nearest present', pl: 'Najbliższy prezent' },
+    gift: { icon: 'present', en: 'Help for a present', pl: 'Pomoc za prezent' },
+    husky: { icon: 'husky', en: 'Nearest husky', pl: 'Najbliższy pies' },
+    helpHusky: { icon: 'husky', en: 'Help for a husky', pl: 'Pomoc za psa' },
+    santa: { icon: 'door', en: 'Santa’s door', pl: 'Drzwi Mikołaja' }
+  };
+
+  /** What the needle in the dock points at, and how it is called */
+  function guideOf(goal) {
+    if (!goal) return null;
+    var who = goal.kind === 'santa' || goal.kind === 'present' && goal.id.indexOf('present_') === 0 ? null : XmasQuest.byId(level, goal.id);
+    var words = goal.kind === 'santa' ? GUIDE.santa
+      : goal.kind === 'present' ? (who ? GUIDE.gift : GUIDE.present)
+      : (who && who.def && who.def.kind === 'husky' ? GUIDE.husky : GUIDE.helpHusky);
+    return { icon: words.icon, en: words.en, pl: words.pl, dist: goal.dist, angle: XmasQuest.bearing(level, goal) };
+  }
+
+  /** The dock: where he is, and which way the nearest thing Santa needs lies */
   function updateRibbon() {
     var place = XmasModel.placeAt(level, level.owl.gx, level.owl.gy);
-    if (place === ribbon) return;
-    ribbon = place;
-    ProtoHud.setRibbon(Descriptions.getVillageTitle(place));
+    if (place !== ribbon) {
+      ribbon = place;
+      placeTitle = Descriptions.getVillageTitle(place);
+    }
+    ProtoHud.setGuide({ place: placeTitle, goal: guideOf(XmasQuest.nearestGoal(level)) });
   }
 
   function drawMinimap() {
@@ -693,9 +736,10 @@ var ProtoXmas = (function() {
       hint: { en: 'Two fingers zoom. Tap a place you have seen to go there.', pl: 'Przybliżaj dwoma palcami. Dotknij miejsca, które już znasz, by tam pójść.' },
       legend: [
         { dot: 'owl-red', en: 'Mr Owl', pl: 'Pan Sowa' },
-        { dot: 'asks', en: 'needs help', pl: 'potrzebuje pomocy' },
-        { dot: 'thanked', en: 'already helped', pl: 'już po pomocy' },
         { dot: 'gift', en: 'a present', pl: 'prezent' },
+        { dot: 'asks', en: 'a present for help', pl: 'prezent za pomoc' },
+        { dot: 'husky', en: 'a husky', pl: 'pies husky' },
+        { dot: 'thanked', en: 'already helped', pl: 'już po pomocy' },
         { dot: 'sleigh', en: 'your sleigh', pl: 'twoje sanie' },
         { dot: 'santa', en: 'Santa’s house', pl: 'dom Mikołaja' }
       ],

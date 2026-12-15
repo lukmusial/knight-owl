@@ -27,6 +27,7 @@ var ProtoHud = (function() {
     scroll: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#e6d3a3" d="M6 3h11a3 3 0 0 1 3 3v2h-4V6H8v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2h4v2h1V6a3 3 0 0 1 1-3z"/><path fill="#8a6a2a" d="M9 8h7v2H9zm0 4h7v2H9z"/></svg>',
     present: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#d8343f" d="M3 8h18v4H3zM4 13h16v8H4z"/><path fill="#ffd97a" d="M10.5 8h3v13h-3z"/><path fill="none" stroke="#ffd97a" stroke-width="2" d="M12 8C9 2 4 4 7 7c1 1 3 1 5 1 2 0 4 0 5-1 3-3-2-5-5 1z"/></svg>',
     husky: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#e6ecf7" d="M4 3l4 4h8l4-4v10c0 5-4 9-8 9s-8-4-8-9z"/><path fill="#5a6478" d="M4 3l4 4h8l4-4v8l-4-2-4 4-4-4-4 2z"/><circle cx="9" cy="13.5" r="1.2" fill="#1c2430"/><circle cx="15" cy="13.5" r="1.2" fill="#1c2430"/><path fill="#1c2430" d="M10 17h4l-2 2.4z"/></svg>',
+    door: '<svg class="hud-icon" viewBox="0 0 24 24"><path fill="#8a4b22" d="M5 22V9l7-6 7 6v13z"/><path fill="#5a2e12" d="M9 22v-8a3 3 0 0 1 6 0v8z"/><circle cx="13.6" cy="18" r="0.9" fill="#ffd97a"/><path fill="#e8eef8" d="M3.5 9.5 12 2l8.5 7.5-1.3 1.2L12 4.4l-7.2 6.3z"/></svg>',
     coins: '<svg class="hud-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3" fill="#ffd97a"/><path fill="#d9a441" d="M5 9c0 1.7 3.1 3 7 3s7-1.3 7-3v3c0 1.7-3.1 3-7 3s-7-1.3-7-3z"/><path fill="#b8860b" d="M5 14c0 1.7 3.1 3 7 3s7-1.3 7-3v3c0 1.7-3.1 3-7 3s-7-1.3-7-3z"/></svg>'
   };
 
@@ -265,6 +266,52 @@ var ProtoHud = (function() {
     el.innerHTML = '<span class="label-en">' + (note.en || '') + '</span><span class="label-pl">' + (note.pl || '') + '</span>';
   }
 
+  /** Markup that is only written when it has changed: the guide is refreshed four times a second */
+  function setHtml(node, html) {
+    if (node.getAttribute('data-html') === html) return;
+    node.innerHTML = html;
+    node.setAttribute('data-html', html);
+  }
+
+  var GUIDE_ARROW = '<svg class="hud-guide-ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="rgba(0,0,0,0.4)" stroke="rgba(241,210,122,0.55)" stroke-width="2"/>' +
+    '<g class="hud-guide-needle"><path d="M32 0 L47 19 L32 13 L17 19 Z" fill="#ffd34d" stroke="#3a2a12" stroke-width="2.5" stroke-linejoin="round"/></g></svg>';
+
+  /**
+   * Where Mr Owl is and which way to go, in the dock: the place's name and a
+   * ring with what is nearest in the middle and a needle pointing to it.
+   * @param {Object} guide - { place: { en, pl }, goal: { icon, en, pl, dist, angle } or null }
+   *   angle in degrees clockwise from straight up on the screen
+   */
+  function setGuide(guide) {
+    var side = els.root && els.root.querySelector('.hud-dock-side');
+    if (!side || !guide) return;
+    var box = els.guide;
+    if (!box) {
+      box = el('div', 'hud-guide',
+        '<div class="hud-guide-dial">' + GUIDE_ARROW + '<span class="hud-guide-icon"></span></div>' +
+        '<div class="hud-guide-text"><div class="hud-place"></div><div class="hud-guide-goal"></div></div>');
+      side.insertBefore(box, side.firstChild);
+      els.guide = box;
+      els.guideAngle = null;
+    }
+    var place = guide.place ? '<span class="label-en">' + guide.place.en + '</span><span class="label-pl">' + guide.place.pl + '</span>' : '';
+    setHtml(box.querySelector('.hud-place'), place);
+    var g = guide.goal, dial = box.querySelector('.hud-guide-dial');
+    box.classList.toggle('no-goal', !g);
+    if (!g) return;
+    var iconEl = box.querySelector('.hud-guide-icon');
+    if (iconEl.getAttribute('data-icon') !== g.icon) { iconEl.innerHTML = ICONS[g.icon] || ''; iconEl.setAttribute('data-icon', g.icon); }
+    var text = '<span class="label-en">' + g.en + ' <b>' + Math.round(g.dist) + ' m</b></span><span class="label-pl">' + g.pl + '</span>';
+    setHtml(box.querySelector('.hud-guide-goal'), text);
+    // turn the short way round, so 350 to 10 degrees is a nudge and not a spin
+    var a = els.guideAngle === null ? g.angle : els.guideAngle + ((g.angle - els.guideAngle + 540) % 360 - 180);
+    if (a !== els.guideAngle) {
+      dial.querySelector('.hud-guide-needle').style.transform = 'rotate(' + a + 'deg)';
+      els.guideAngle = a;
+    }
+    dial.classList.toggle('close', g.dist < 2);
+  }
+
   var KEY_ICON = '<svg viewBox="0 0 24 24"><path d="M7 3a5 5 0 1 0 4.6 7H14v3h3v-3h4V7h-9.4A5 5 0 0 0 7 3zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>';
 
   /**
@@ -438,6 +485,7 @@ var ProtoHud = (function() {
     setPortrait: setPortrait,
     setRoom: setRoom,
     setRibbon: setRibbon,
+    setGuide: setGuide,
     setNote: setNote,
     setKeyParts: setKeyParts,
     setMinimap: setMinimap,

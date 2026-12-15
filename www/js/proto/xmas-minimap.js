@@ -2,7 +2,8 @@
  * XmasMinimap
  * Isometric map of Santa's village, drawn on the HUD's canvas and, larger, on
  * the big map (OutdoorMap): what Mr Owl has seen, the houses, the lanterns,
- * the characters he has come across and himself.
+ * every present and husky still to be had (faint while still in the haze),
+ * the characters he has helped and himself.
  */
 
 var XmasMinimap = (function() {
@@ -19,7 +20,9 @@ var XmasMinimap = (function() {
 
   /** Changes whenever the map would look different */
   function stateKey(level) {
-    return level.seenVersion + '|' + level.owl.gx + ',' + level.owl.gy + '|' + level.presentsFound + '|' + XmasQuest.helpedCount(level) + '|' + XmasSleigh.riding(level);
+    var strolls = '';
+    for (var i = 0; i < level.villagers.length; i++) if (level.villagers[i].stroll) strolls += level.villagers[i].gx + ',' + level.villagers[i].gy + ';';
+    return level.seenVersion + '|' + level.owl.gx + ',' + level.owl.gy + '|' + level.presentsFound + '|' + XmasQuest.helpedCount(level) + '|' + XmasSleigh.riding(level) + '|' + strolls;
   }
 
   /** Grid tile under a canvas pixel, given the fit draw() returned */
@@ -29,17 +32,24 @@ var XmasMinimap = (function() {
   }
 
   /**
-   * What is marked, as [{ x, y, kind }]: a character or the lake husky once
-   * seen, a hidden present once come across and not yet taken, Santa's house,
-   * the sleigh where he left it.
+   * What is marked, as [{ x, y, kind, faint }]: every hidden present not yet
+   * taken ('gift'), whoever gives a present for help ('asks'), every husky
+   * still to be won and whoever gives one ('husky') - `faint` while Mr Owl has
+   * not seen the place - a character he has helped once seen ('thanked'),
+   * Santa's house, the sleigh where he left it.
    */
   function marks(level) {
     var out = [];
     function seen(p) { return !!level.seen[GridKit.index(level, p.gx, p.gy)]; }
-    level.presents.forEach(function(p) { if (!p.found && seen(p)) out.push({ x: p.gx, y: p.gy, kind: 'gift' }); });
+    level.presents.forEach(function(p) { if (!p.found) out.push({ x: p.gx, y: p.gy, kind: 'gift', faint: !seen(p) }); });
     level.buildings.forEach(function(b) { if (b.role === 'santa' && seen(b.door)) out.push({ x: b.door.gx, y: b.door.gy, kind: 'santa' }); });
     level.villagers.concat(level.lakeHusky).forEach(function(v) {
-      if (seen(v) && !(v.helped && v === level.lakeHusky)) out.push({ x: v.gx, y: v.gy, kind: v.helped ? 'thanked' : 'asks' });
+      if (v.helped) {
+        if (seen(v) && v !== level.lakeHusky) out.push({ x: v.gx, y: v.gy, kind: 'thanked' });
+        return;
+      }
+      var husky = v === level.lakeHusky || (v.def && v.def.reward === 'husky');
+      out.push({ x: v.gx, y: v.gy, kind: husky ? 'husky' : 'asks', faint: !seen(v) });
     });
     if (XmasSleigh.ready(level) && !XmasSleigh.riding(level)) {
       var s = XmasSleigh.place(level);
@@ -49,7 +59,7 @@ var XmasMinimap = (function() {
   }
 
   var MARK = {
-    asks: ['#ffd25a', '#c62828'], thanked: ['#7fa8d8', '#ffffff'], gift: ['#d8343f', '#ffd97a'], santa: ['#a3262b', '#ffffff'], sleigh: ['#8a5a2b', '#ffe08a']
+    asks: ['#ffd25a', '#c62828'], husky: ['#5a6478', '#ffffff'], thanked: ['#7fa8d8', '#ffffff'], gift: ['#d8343f', '#ffd97a'], santa: ['#a3262b', '#ffffff'], sleigh: ['#8a5a2b', '#ffe08a']
   };
 
   /**
@@ -78,17 +88,27 @@ var XmasMinimap = (function() {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    marks(level).forEach(function(m) {
-      var at = px(m.x, m.y), r = 9 * mk + 3, square = m.kind === 'gift' || m.kind === 'santa';
+    // faint ones first, so that what he has seen is drawn over them
+    marks(level).sort(function(a, b) { return (b.faint ? 1 : 0) - (a.faint ? 1 : 0); }).forEach(function(m) {
+      var at = px(m.x, m.y), r = 9 * mk + 3;
+      ctx.globalAlpha = m.faint ? 0.6 : 1;
       ctx.fillStyle = MARK[m.kind][0];
       ctx.strokeStyle = MARK[m.kind][1];
       ctx.lineWidth = 3;
+      if (m.kind === 'husky') { drawHusky(ctx, at, r); return; }
       ctx.beginPath();
-      if (square) ctx.rect(at.x - r * 0.85, at.y - r * 0.85, r * 1.7, r * 1.7);
+      if (m.kind === 'gift' || m.kind === 'santa' || m.kind === 'sleigh') ctx.rect(at.x - r * 0.85, at.y - r * 0.85, r * 1.7, r * 1.7);
       else ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (m.kind === 'gift') {
+        // the ribbon, so a present reads as one
+        ctx.fillStyle = MARK.gift[1];
+        ctx.fillRect(at.x - r * 0.18, at.y - r * 0.85, r * 0.36, r * 1.7);
+        ctx.fillRect(at.x - r * 0.85, at.y - r * 0.18, r * 1.7, r * 0.36);
+      }
     });
+    ctx.globalAlpha = 1;
     var o = GridKit.owlPos(level), p = px(o.x, o.y);
     ctx.fillStyle = '#c62828';
     ctx.strokeStyle = '#ffffff';
@@ -99,6 +119,29 @@ var XmasMinimap = (function() {
     ctx.stroke();
     ctx.restore();
     return { scale: k, left: left, top: top, ox: (w - width * k) / 2, oy: (h - height * k) / 2 };
+  }
+
+  /** A husky's head: grey, with two pointed ears and a white face */
+  function drawHusky(ctx, at, r) {
+    ctx.beginPath();
+    ctx.moveTo(at.x - r * 0.95, at.y - r * 0.2);
+    ctx.lineTo(at.x - r * 0.75, at.y - r * 1.35);
+    ctx.lineTo(at.x - r * 0.2, at.y - r * 0.85);
+    ctx.lineTo(at.x + r * 0.2, at.y - r * 0.85);
+    ctx.lineTo(at.x + r * 0.75, at.y - r * 1.35);
+    ctx.lineTo(at.x + r * 0.95, at.y - r * 0.2);
+    ctx.arc(at.x, at.y, r * 0.95, -0.2, Math.PI + 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(at.x, at.y + r * 0.3, r * 0.55, r * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1c2430';
+    ctx.beginPath();
+    ctx.arc(at.x, at.y + r * 0.12, r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   return { HAZE: HAZE, draw: draw, stateKey: stateKey, gridAt: gridAt, project: px, marks: marks };

@@ -278,9 +278,10 @@ var OutdoorScene = (function() {
 
     /**
      * Ground that has come up since its chunk was baked is drawn as a tile
-     * sprite over the chunk, at the alpha that composites to what the tile
-     * should show now (both are the same picture, so coverage
-     * 1 - (1 - baked)(1 - sprite) = peak). The chunk is marked for a repaint
+     * sprite over the chunk (or under it, in a level's `groundSpriteLayer`),
+     * at the alpha that composites to what the tile should show now (both
+     * are the same picture, so coverage 1 - (1 - baked)(1 - sprite) = peak,
+     * whichever is on top). The chunk is marked for a repaint
      * and, once it holds the new value, the sprite goes. Runs after the
      * world has baked this frame, so the two never disagree on a frame.
      */
@@ -316,7 +317,7 @@ var OutdoorScene = (function() {
       var p = IsoModel.gridToIso(t.gx, t.gy);
       if (!img) {
         img = this.add.image(p.x, p.y, this.groundKey, frame).setOrigin(0.5, 0.5);
-        this.world.floorLayer.add(img);
+        (this.groundSpriteLayer || this.world.floorLayer).add(img);
       } else {
         img.setTexture(this.groundKey, frame).setPosition(p.x, p.y).setVisible(true);
       }
@@ -394,14 +395,22 @@ var OutdoorScene = (function() {
         var mx = cam.midPoint.x, my = cam.midPoint.y;
         cam.centerOn(mx + (tx - mx) * k2, my + (ty - my) * k2);
       }
+      var pinch = this.pinchState();
       if (p1 && p2 && p1.isDown && p2.isDown) {
-        var d = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-        var pinch = this.pinchState();
-        if (!pinch) {
-          this.setPinch({ dist: d, zoom: cam.zoom });
-          var cb = this.callbacks();
-          if (cb.onSteer) cb.onSteer(0, 0);          // the first finger may have been steering
+        var d = Math.max(1, Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y));
+        if (!pinch || !pinch.live) {
+          // two fingers again: measure from here, not from where an earlier pair left off
+          if (!pinch) {
+            var cb = this.callbacks();
+            if (cb.onSteer) cb.onSteer(0, 0);        // the first finger may have been steering
+          }
+          this.setPinch({ dist: d, zoom: cam.zoom, live: true });
         } else cam.setZoom(Phaser.Math.Clamp(pinch.zoom * (d / pinch.dist), 0.4, 2));
+      } else if (pinch) {
+        // checked every frame, not only when a finger lifts over the map: lifted over the dock or
+        // off the screen, it never said so there, and the pinch held one finger's steering off for good
+        pinch.live = false;
+        if (!(p1 && p1.isDown) && !(p2 && p2.isDown)) this.setPinch(null);
       }
     },
 
@@ -443,7 +452,8 @@ var OutdoorScene = (function() {
         var cb = self.callbacks();
         if (cb.onSteer) cb.onSteer(dx / drag.moved * d / STEER_MAX, dy / drag.moved * d / STEER_MAX);
       });
-      this.input.on('pointerup', function(pointer) {
+      // a finger lifted over the dock, a card or off the screen comes as pointerupoutside: it ends a drag too, but taps nothing
+      function lift(pointer, overMap) {
         var wasPinch = !!pinch;
         if (!self.input.pointer1.isDown && !self.input.pointer2.isDown) pinch = null;
         if (!drag) return;
@@ -453,11 +463,13 @@ var OutdoorScene = (function() {
         var cb = self.callbacks();
         if (steering && cb.onSteer) cb.onSteer(0, 0);
         if (self.input.pointer1.isDown || self.input.pointer2.isDown) return;
-        if (wasPinch || steering || moved > 8 || !self.inputEnabled) return;
+        if (!overMap || wasPinch || steering || moved > 8 || !self.inputEnabled) return;
         var world = cam.getWorldPoint(pointer.x, pointer.y);
         var g = IsoModel.isoToGrid(world.x, world.y);
         if (cb.onTileTap) cb.onTileTap(g.gx, g.gy);
-      });
+      }
+      this.input.on('pointerup', function(pointer) { lift(pointer, true); });
+      this.input.on('pointerupoutside', function(pointer) { lift(pointer, false); });
       this.input.on('wheel', function(pointer, objects, dx, dy) {
         cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.4, 2));
         self.world.update(true);

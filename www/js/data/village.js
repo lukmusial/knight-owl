@@ -29,7 +29,7 @@ const VILLAGERS = [
     ]
   },
   {
-    id: 'pola', kind: 'penguin', place: 'square', scene: 'village_square', difficulty: 1, reward: 'present',
+    id: 'pola', kind: 'penguin', place: 'square', scene: 'village_square', difficulty: 1, reward: 'present', wanders: true,
     name: 'Pola the Penguin', namePL: 'Pingwinka Pola',
     requests: [
       { ask: 'I want a photo with the Christmas tree, but I do not know how to ask for one in Polish. Will you help me?',
@@ -71,7 +71,7 @@ const VILLAGERS = [
     ]
   },
   {
-    id: 'pepe', kind: 'penguin', place: 'post', scene: 'village_square', difficulty: 2, reward: 'present',
+    id: 'pepe', kind: 'penguin', place: 'post', scene: 'village_square', difficulty: 2, reward: 'present', wanders: true,
     name: 'Pepe the Penguin', namePL: 'Pingwin Pepe',
     requests: [
       { ask: 'I want to send a postcard to Antarctica, but at the post office they read only Polish. Will you help me?',
@@ -85,7 +85,7 @@ const VILLAGERS = [
     ]
   },
   {
-    id: 'pawel', kind: 'penguin', place: 'inn', scene: 'village_square', difficulty: 2, reward: 'present',
+    id: 'pawel', kind: 'penguin', place: 'inn', scene: 'village_square', difficulty: 2, reward: 'present', wanders: true,
     name: 'Paweł the Penguin', namePL: 'Pingwin Paweł',
     requests: [
       { ask: 'The menu is in Polish. Last time I ordered a lamp by mistake. Help me!',
@@ -113,7 +113,7 @@ const VILLAGERS = [
     ]
   },
   {
-    id: 'ula', kind: 'penguin', place: 'pier', scene: 'village_lake', difficulty: 2, reward: 'present',
+    id: 'ula', kind: 'penguin', place: 'pier', scene: 'village_lake', difficulty: 2, reward: 'present', wanders: true,
     name: 'Ula the Penguin', namePL: 'Pingwinka Ula',
     requests: [
       { ask: 'There is a husky out on the ice, pulling and pulling at something! But first help me read this sign.',
@@ -235,7 +235,7 @@ const DUEL = {
       reply: 'Owls do not fly south. We stay, and we win.', replyPL: 'Sowy nie odlatują na południe. Zostajemy i wygrywamy.' },
     { en: 'You fence like a snowman with a broken broom!', pl: 'Walczysz jak bałwan ze złamaną miotłą!',
       reply: 'At least I do not melt when it gets hot.', replyPL: 'Za to nie topnieję, gdy robi się gorąco.' },
-    { en: 'I hid twenty presents, and it took you all day!', pl: 'Schowałam dwadzieścia prezentów, a ty szukałeś cały dzień!',
+    { en: 'I hid fifteen presents, and it took you all day!', pl: 'Schowałam piętnaście prezentów, a ty szukałeś cały dzień!',
       reply: 'And I found them with one eye shut.', replyPL: 'I znalazłem je z jednym okiem zamkniętym.' },
     { en: 'Go home and count your feathers!', pl: 'Wracaj do domu liczyć piórka!',
       reply: 'I have more of them than you have excuses.', replyPL: 'Mam ich więcej niż ty wymówek.' },
@@ -264,10 +264,10 @@ const SANTA_LETTER = {
     { en: 'Dear Mr Owl,', pl: 'Drogi Panie Sowo,' },
     { en: 'Trixie and her elves have hidden the presents all over the village, and my huskies have run away!',
       pl: 'Trixie i jej elfy schowały prezenty w całej wiosce, a moje psy uciekły!' },
-    { en: 'Please find {presents} presents and all {huskies} huskies. Help the others in the village: they know a lot.',
-      pl: 'Znajdź, proszę, {presents} prezentów i wszystkie psy ({huskies}). Pomagaj innym w wiosce: dużo wiedzą.' },
-    { en: 'I have locked my door against snowballs. I will open it when you have them all.',
-      pl: 'Zamknąłem drzwi przed śnieżkami. Otworzę, gdy znajdziesz wszystko.' }
+    { en: 'Please find {presents} presents and {huskies} of my {team} huskies. Help the others in the village: they know a lot.',
+      pl: 'Znajdź, proszę, {presents} prezentów i {huskies} z moich {team} psów. Pomagaj innym w wiosce: dużo wiedzą.' },
+    { en: 'I have locked my door against snowballs. I will open it when you have found them.',
+      pl: 'Zamknąłem drzwi przed śnieżkami. Otworzę, gdy je znajdziesz.' }
   ],
   sign: 'Santa', signPL: 'Święty Mikołaj'
 };

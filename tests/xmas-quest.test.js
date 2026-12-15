@@ -13,12 +13,13 @@ TestRunner.suite('XmasQuest', () => {
   function put(level, gx, gy) { level.owl = { gx: Math.round(gx), gy: Math.round(gy), x: gx, y: gy, path: [] }; }
   function eachSeed(n, fn) { for (var s = 1; s <= n; s++) fn(XmasVillages.of(s), 'seed ' + s + ': '); }
 
-  TestRunner.test('everybody and everything is there, on every map, and the quota can be met', () => {
+  TestRunner.test('everybody and everything is there, on every map: 15 presents for 12 wanted, 5 huskies for 4', () => {
     eachSeed(120, function(L, seed) {
       TestRunner.assertEqual(L.villagers.length, VILLAGERS.length, seed + 'characters');
       TestRunner.assertEqual(L.presents.length, C.HIDDEN, seed + 'hidden presents');
       var given = VILLAGERS.filter(function(v) { return v.reward === 'present'; }).length + 1;
-      TestRunner.assert(given + C.HIDDEN >= C.QUOTA + 4, 'a few may be missed: ' + (given + C.HIDDEN));
+      TestRunner.assertEqual(given + C.HIDDEN, C.PRESENTS, seed + 'presents in the village');
+      TestRunner.assertEqual(VILLAGERS.filter(function(v) { return v.reward === 'husky'; }).length + 1, C.HUSKIES, seed + 'huskies in the village');
     });
   });
 
@@ -27,7 +28,8 @@ TestRunner.suite('XmasQuest', () => {
       var dist = GridKit.bfsDistances(L, L.start);
       for (var i = 0; i < L.tiles.length; i++) TestRunner.assert(!L.tiles[i].walk || dist[i] >= 0, seed + 'cut off at ' + i);
       L.villagers.concat(L.lakeHusky).forEach(function(v) {
-        TestRunner.assert(!XmasModel.canEnter(L, v.gx, v.gy), seed + v.id + ' stands on their tile');
+        // a penguin walks about and blocks nobody; everybody else holds their tile
+        TestRunner.assert(XmasModel.canEnter(L, v.gx, v.gy) === !!(v.def && v.def.wanders), seed + v.id + ' stands on their tile, or strolls');
         var near = GridKit.DIRS.some(function(d) { return XmasModel.canEnter(L, v.gx + d.dx, v.gy + d.dy); });
         TestRunner.assert(near, seed + v.id + ' can be walked up to');
       });
@@ -128,15 +130,76 @@ TestRunner.suite('XmasQuest', () => {
     TestRunner.assertEqual(L.presentsFound, 1, 'counted');
   });
 
-  TestRunner.test('Santa opens with every husky and enough presents', () => {
+  TestRunner.test('Santa opens with four of the five huskies and 12 presents', () => {
     var L = gen(2);
-    TestRunner.assertEqual(JSON.stringify(XmasQuest.missing(L)), '{"presents":15,"huskies":5}', 'all to do');
-    L.presentsFound = C.QUOTA + 2;
+    TestRunner.assertEqual(JSON.stringify(XmasQuest.missing(L)), '{"presents":12,"huskies":4}', 'all to do');
+    TestRunner.assert(C.HUSKIES_NEEDED < C.HUSKIES, 'one husky may be left out');
+    L.presentsFound = C.QUOTA - 1;
     L.huskies = ['a', 'b', 'c', 'd'];
+    TestRunner.assert(!XmasQuest.doorOpens(L), 'one present short');
+    L.presentsFound = C.QUOTA;
+    L.huskies = ['a', 'b', 'c'];
     TestRunner.assert(!XmasQuest.doorOpens(L), 'one husky short');
-    L.huskies.push('e');
+    L.huskies.push('d');
     TestRunner.assert(XmasQuest.doorOpens(L), 'open');
+    L.presentsFound = C.QUOTA + 2;
     TestRunner.assertEqual(XmasQuest.missing(L).presents, 0, 'more than enough is enough');
+  });
+
+  TestRunner.test('the penguins stroll about their place, and stop to be spoken to', () => {
+    var L = gen(6), S = C.STROLL;
+    var penguins = L.villagers.filter(v => v.def.wanders);
+    TestRunner.assertEqual(penguins.map(v => v.def.kind).join(), 'penguin,penguin,penguin,penguin', 'the four penguins');
+    var far = { x: -50, y: -50 }, moved = 0, ok = true;
+    for (var f = 0; f < 60 * 40; f++) {             // forty seconds
+      XmasQuest.stroll(L, far, 1000 / 60);
+      penguins.forEach(function(v) {
+        var t = GridKit.tileAt(L, v.gx, v.gy);
+        if (GridKit.euclid({ gx: v.x, gy: v.y }, v.home) > S.roam * Math.SQRT2 + 0.01 || t.kind === 'door' || !t.walk) {
+          if (ok === true) ok = v.id + ' at ' + v.x.toFixed(2) + ',' + v.y.toFixed(2) + ' home ' + v.home.gx + ',' + v.home.gy + ' ' + t.kind + ' walk ' + t.walk;
+        }
+      });
+    }
+    penguins.forEach(function(v) { if (v.x !== v.home.gx || v.y !== v.home.gy) moved++; });
+    TestRunner.assert(ok === true, 'never off their beat, onto a doorstep or into a tree: ' + ok);
+    TestRunner.assert(moved >= 3, 'they do walk about: ' + moved + ' of 4 away from home');
+    var v = penguins[0], at = { x: v.x, y: v.y };
+    for (var k = 0; k < 600; k++) XmasQuest.stroll(L, { x: v.x + 1, y: v.y }, 1000 / 60);
+    TestRunner.assertEqual(v.x + ',' + v.y, at.x + ',' + at.y, 'one stands still while Mr Owl is beside it');
+    put(L, v.x + 1.2, v.y);
+    L.clockMs = 0;
+    TestRunner.assertEqual(XmasQuest.approached(L), v, 'and speaks to him where it stands');
+  });
+
+  TestRunner.test('the needle points at the nearest present or husky still wanted, then at Santa', () => {
+    var L = gen(5);
+    var goals = XmasQuest.goals(L);
+    TestRunner.assertEqual(goals.filter(g => g.id.indexOf('present_') === 0).length, C.HIDDEN, 'every hidden present');
+    TestRunner.assert(goals.some(g => g.id === 'lake_husky' && g.kind === 'husky'), 'the husky on the ice');
+    TestRunner.assert(goals.some(g => g.id === 'renia' && g.kind === 'husky'), 'whoever gives a husky');
+    var p = L.presents[3];
+    put(L, p.gx + 1, p.gy);
+    var n = XmasQuest.nearestGoal(L);
+    TestRunner.assertEqual(n.id, 'present_' + p.id, 'the present beside him');
+    TestRunner.assert(Math.abs(n.dist - 1) < 1e-9, 'one tile away');
+    p.found = true;
+    TestRunner.assert(XmasQuest.nearestGoal(L).id !== 'present_' + p.id, 'not once it is taken');
+    L.presentsFound = C.QUOTA;
+    TestRunner.assert(XmasQuest.goals(L).every(g => g.kind === 'husky'), 'enough presents: only huskies are wanted');
+    L.huskies = ['a', 'b', 'c', 'd'];
+    var last = XmasQuest.goals(L);
+    TestRunner.assertEqual(last.length + last[0].kind, '1santa', 'and with both, Santa’s door');
+  });
+
+  TestRunner.test('the needle turns the way the thing lies on the screen', () => {
+    var L = gen(5);
+    put(L, 20, 20);
+    function at(dx, dy) { return Math.round(XmasQuest.bearing(L, { gx: 20 + dx, gy: 20 + dy })); }
+    TestRunner.assertEqual(at(-1, -1), 0, 'up the screen');
+    TestRunner.assertEqual(at(1, -1), 90, 'right');
+    TestRunner.assertEqual(at(1, 1), 180, 'down');
+    TestRunner.assertEqual(at(-1, 1), 270, 'left');
+    TestRunner.assertEqual(at(1, 0), 117, 'along +gx: right and down, tiles being twice as wide as tall');
   });
 
   TestRunner.test('a save keeps what was done, and the same village comes back', () => {

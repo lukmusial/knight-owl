@@ -100,6 +100,8 @@ var XmasModel = (function() {
   var SQUARE_R = 4.5;                       // trodden snow round the Christmas tree
   // the fort's walls, relative to its landmark: a horseshoe open toward +gx, turned to face the square
   var FORT_WALL = [[-2, -2], [-1, -3], [0, -3], [1, -3], [-3, -1], [-3, 0], [-3, 1], [-2, 2], [-1, 3], [0, 3], [1, 3]];
+  // what stands on each: a tower at the back corners and at the ends of the arms, a wall running along the arms (`side`) or across the back
+  var FORT_PIECE = ['tower', 'side', 'side', 'tower', 'back', 'back', 'back', 'tower', 'side', 'side', 'tower'];
 
   function landmark(level, id) {
     return level.plan.byId[id] || null;
@@ -302,7 +304,9 @@ var XmasModel = (function() {
     var wide = Math.abs(dx) >= Math.abs(dy);
     for (var i = 0; i < FORT_WALL.length; i++) {
       var out = FORT_WALL[i][0] * ((wide ? dx : dy) < 0 ? -1 : 1), along = FORT_WALL[i][1];
-      setKind(level, f.gx + (wide ? out : along), f.gy + (wide ? along : out), KIND.fort);
+      var t = setKind(level, f.gx + (wide ? out : along), f.gy + (wide ? along : out), KIND.fort);
+      // the arms run along `out`, the back along `along`: which of gx and gy that is depends on how the fort is turned
+      if (t) t.piece = FORT_PIECE[i] === 'tower' ? 'tower' : (FORT_PIECE[i] === 'side') === wide ? 'x' : 'y';
     }
   }
 

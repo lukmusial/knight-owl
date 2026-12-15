@@ -9,6 +9,13 @@ const Questions = (function() {
   let questions = [];
   let usedQuestionIds = new Set();
   let weightFunction = null;
+  // the words asked last: kept out of the draw while anything else is left, so that once every
+  // question of a level has been asked the repeats do not come straight back, nor a word's other
+  // half right after it (both halves of a pair share `pair`)
+  const RECENT = 10;
+  let recentKeys = [];
+
+  function keyOf(q) { return q.pair || q.id; }
 
   /**
    * Initialize with default questions from data files
@@ -16,6 +23,7 @@ const Questions = (function() {
   function init() {
     questions = [];
     usedQuestionIds.clear();
+    recentKeys = [];
 
     // Load vocabulary questions if available
     if (typeof VOCABULARY_QUESTIONS !== 'undefined') {
@@ -112,6 +120,12 @@ const Questions = (function() {
       available = exactMatch;
     }
 
+    // Not a word just asked, while there is another
+    const fresh = available.filter(q => recentKeys.indexOf(keyOf(q)) === -1);
+    if (fresh.length > 0) {
+      available = fresh;
+    }
+
     // Select question (weighted if profile available, otherwise uniform random)
     var selected;
     if (weightFunction) {
@@ -131,6 +145,8 @@ const Questions = (function() {
       selected = available[Math.floor(Math.random() * available.length)];
     }
     usedQuestionIds.add(selected.id);
+    recentKeys.push(keyOf(selected));
+    if (recentKeys.length > RECENT) recentKeys.shift();
 
     // Shuffle options and track correct answer
     const correctAnswer = selected.options[selected.correctIndex];
@@ -201,6 +217,7 @@ const Questions = (function() {
    */
   function resetUsed() {
     usedQuestionIds.clear();
+    recentKeys = [];
   }
 
   /**
